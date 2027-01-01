@@ -52,7 +52,8 @@ const projectIconSet: Record<string, iconsType> = {
 }
 ---
 
-<div class={cn('grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-2 sm:gap-y-4', className)} {...props}>
+{/* `not-prose`, or article paragraph spacing leaks into the cards on /projects */}
+<div class={cn('not-prose grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-2 sm:gap-y-4', className)} {...props}>
   {
     projects.map((project) => {
       const Tag = project.href ? 'a' : 'div'
@@ -66,10 +67,11 @@ const projectIconSet: Record<string, iconsType> = {
         >
           {/* `cover`, so the preview fills its box. `contain` fits the whole chart
               in but letterboxes anything that is not 4:3, which reads as dead
-              space around the image. */}
+              space around the image. `self-start` holds it at 4:3 whatever height
+              the row is, and `object-top` keeps a chart's title in the crop. */}
           {project.image && (
             <img
-              class='aspect-[4/3] w-24 flex-shrink-0 rounded-lg border bg-muted object-cover transition-opacity duration-300 group-hover/card:opacity-90 sm:w-28'
+              class='aspect-[4/3] h-auto w-24 flex-shrink-0 self-start rounded-lg border bg-muted object-cover object-top transition-opacity duration-300 group-hover/card:opacity-90 sm:w-28'
               src={project.image.src}
               alt={project.image.alt}
               width={project.image.width}

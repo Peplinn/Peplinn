@@ -11,7 +11,18 @@ const { articleDate, description, noindex, ogImage, title } = Astro.props
 
 const siteTitle = `${title} ${config.titleDelimiter} ${config.title}`
 const canonicalURL = new URL(Astro.url.pathname, Astro.site)
-const socialImageURL = new URL(ogImage ? ogImage : '/images/social-card.png', Astro.url).href
+// A shared home page should be headed by the site's name, not the word "Home".
+const socialTitle = Astro.url.pathname === '/' ? config.title : title
+
+// Link previews are drawn at 1200x630. Sanity crops to that on request; `fm=jpg`
+// also turns an animated GIF into a still, since chat apps show one frame anyway.
+const DEFAULT_CARD = '/images/social-card.png'
+const socialImage = new URL(ogImage || DEFAULT_CARD, Astro.url)
+const isSanityImage = socialImage.hostname === 'cdn.sanity.io'
+if (isSanityImage) socialImage.search = '?w=1200&h=630&fit=crop&fm=jpg&q=80'
+const socialImageURL = socialImage.href
+// Any other image has an unknown size, so none is claimed for it.
+const hasCardSize = isSanityImage || socialImage.pathname === DEFAULT_CARD
 ---
 
 <meta charset='utf-8' />
@@ -53,14 +64,20 @@ const socialImageURL = new URL(ogImage ? ogImage : '/images/social-card.png', As
 
 {/* Open Graph / Facebook */}
 <meta content={articleDate ? 'article' : 'website'} property='og:type' />
-<meta content={title} property='og:title' />
+<meta content={socialTitle} property='og:title' />
 <meta content={description} property='og:description' />
 <meta content={canonicalURL} property='og:url' />
 <meta content={config.title} property='og:site_name' />
 <meta content={config.locale.attrs} property='og:locale' />
 <meta content={socialImageURL} property='og:image' />
-<meta content='1200' property='og:image:width' />
-<meta content='630' property='og:image:height' />
+{
+  hasCardSize && (
+    <>
+      <meta content='1200' property='og:image:width' />
+      <meta content='630' property='og:image:height' />
+    </>
+  )
+}
 {
   articleDate && (
     <>
@@ -73,7 +90,7 @@ const socialImageURL = new URL(ogImage ? ogImage : '/images/social-card.png', As
 {/* Twitter */}
 <meta content='summary_large_image' property='twitter:card' />
 <meta content={canonicalURL} property='twitter:url' />
-<meta content={title} property='twitter:title' />
+<meta content={socialTitle} property='twitter:title' />
 <meta content={description} property='twitter:description' />
 <meta content={socialImageURL} property='twitter:image' />
 

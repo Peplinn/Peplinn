@@ -1,83 +1,38 @@
-import type { AstroGlobal, ImageMetadata } from 'astro'
-import { getImage } from 'astro:assets'
-import type { CollectionEntry } from 'astro:content'
+import type { APIRoute } from 'astro'
 import rss from '@astrojs/rss'
-import type { Root } from 'mdast'
-import rehypeStringify from 'rehype-stringify'
-import remarkParse from 'remark-parse'
-import remarkRehype from 'remark-rehype'
-import { unified } from 'unified'
-import { visit } from 'unist-util-visit'
-import config from 'virtual:config'
+import config from '@/site-config'
 
-import { getWritingCollection, sortMDByDate } from 'astro-pure/server'
+import { renderFeedMarkdown } from '../lib/markdown'
+import { getSanityPosts } from '../lib/sanity'
+import { postHref } from '../lib/sanity-helpers'
+import { CACHE, cacheable } from '../lib/ssr'
 
-// Get dynamic import of images as a map collection
-const imagesGlob = import.meta.glob<{ default: ImageMetadata }>(
-  '/src/content/writing/**/*.{jpeg,jpg,png,gif,avif,webp}' // add more image formats if needed
-)
+// On demand, like the pages themselves, so a new post reaches subscribers without
+// a redeploy.
+export const prerender = false
 
-const renderContent = async (post: CollectionEntry<'writing'>, site: URL) => {
-  // Replace image links with the correct path
-  function remarkReplaceImageLink() {
-    /**
-     * @param {Root} tree
-     */
-    return async function (tree: Root) {
-      const promises: Promise<void>[] = []
-      visit(tree, 'image', (node) => {
-        if (node.url.startsWith('/images')) {
-          node.url = `${site}${node.url.replace('/', '')}`
-        } else {
-          const imagePathPrefix = `/src/content/writing/${post.id}/${node.url.replace('./', '')}`
-          const promise = imagesGlob[imagePathPrefix]?.().then(async (res) => {
-            const imagePath = res?.default
-            if (imagePath) {
-              node.url = `${site}${(await getImage({ src: imagePath })).src.replace('/', '')}`
-            }
-          })
-          if (promise) promises.push(promise)
-        }
-      })
-      await Promise.all(promises)
-    }
-  }
+export const GET: APIRoute = async ({ site }) => {
+  const siteUrl = site ?? new URL(import.meta.env.SITE)
+  const posts = await getSanityPosts()
 
-  const file = await unified()
-    .use(remarkParse)
-    .use(remarkReplaceImageLink)
-    .use(remarkRehype)
-    .use(rehypeStringify)
-    .process(post.body)
-
-  return String(file)
-}
-
-const GET = async (context: AstroGlobal) => {
-  const allPostsByDate = sortMDByDate(await getWritingCollection()) as CollectionEntry<'writing'>[]
-  const siteUrl = context.site ?? new URL(import.meta.env.SITE)
-
-  return rss({
-    // Basic configs
+  const response = await rss({
     trailingSlash: false,
-    xmlns: { h: 'http://www.w3.org/TR/html4/' },
-    stylesheet: '/scripts/pretty-feed-v3.xsl',
-
-    // Contents
     title: config.title,
-    description: config.description,
-    site: import.meta.env.SITE,
+    description: config.description ?? '',
+    site: siteUrl,
+    customData: `<language>${config.locale.lang}</language>`,
     items: await Promise.all(
-      allPostsByDate.map(async (post) => ({
+      posts.map(async (post) => ({
+        title: post.data.title,
+        description: post.data.description,
         pubDate: post.data.publishDate,
-        link: `/writing/${post.id}`,
-        customData: `<h:img src="${typeof post.data.heroImage?.src === 'string' ? post.data.heroImage?.src : post.data.heroImage?.src?.src}" />
-          <enclosure url="${typeof post.data.heroImage?.src === 'string' ? post.data.heroImage?.src : post.data.heroImage?.src?.src}" />`,
-        content: await renderContent(post, siteUrl),
-        ...post.data
+        link: postHref(post),
+        categories: post.data.tags,
+        content: await renderFeedMarkdown(post.body, siteUrl)
       }))
     )
   })
-}
 
-export { GET }
+  cacheable(response.headers, CACHE.data)
+  return response
+}

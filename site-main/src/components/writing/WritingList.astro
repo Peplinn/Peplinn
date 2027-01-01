@@ -49,18 +49,19 @@ const paginationProps = {
   <Button title='Home' href='/' variant='back' />
   <main class='mt-6 lg:mt-10'>
     {
-      /* `relative z-30` is what lets the type dropdown overlap the posts below.
+      /* `relative z-10` is what lets the type dropdown overlap the posts below.
         `.animate` ends on a transform with `fill-mode: forwards`, so this header
         and the posts section are each a stacking context - leaving the dropdown
         trapped in the earlier one and painted under the later one, whatever
-        z-index it set for itself. */
+        z-index it set for itself. Keep it under the header's 30 on phones, or this
+        heading shows through the open menu. */
     }
-    <div id='content-header' class='animate relative z-30'>
+    <div id='content-header' class='animate relative z-10'>
       {
         /* No legend: each card names its own kind in words beside the mark, so a
           separate key would only repeat what the cards already say. */
       }
-      <h1 class='mb-4 mt-6 text-3xl font-medium sm:mt-10'>Writing</h1>
+      <h1 class='mb-4 mt-6 text-2xl font-medium sm:mt-10 sm:text-3xl'>Writing</h1>
 
       {
         /* Outside the empty-state branch below, deliberately: filtering down to
@@ -93,11 +94,17 @@ const paginationProps = {
               {/* header */}
               <div class='mb-3 flex flex-col justify-between text-sm sm:mb-5 sm:flex-row'>
                 <span class='text-muted-foreground'>
-                  Page {page.currentPage} - Showing {page.data.length} of {collectionsCount} posts
+                  {page.lastPage > 1 && `Page ${page.currentPage} - Showing ${page.data.length} of `}
+                  {collectionsCount} {collectionsCount === 1 ? 'post' : 'posts'}
                 </span>
-                <a aria-label='View all posts by years' href='/archives' data-astro-prefetch>
-                  View all posts by years →
-                </a>
+                <span class='flex gap-x-5'>
+                  <a href='/archives' data-astro-prefetch>
+                    Posts by year →
+                  </a>
+                  <a href='/til' title='Today I learned' data-astro-prefetch>
+                    TIL →
+                  </a>
+                </span>
               </div>
               {/* posts */}
               {/* Two columns, every card the same width. Articles used to span
@@ -122,7 +129,7 @@ const paginationProps = {
       {
         !!uniqueTags.length && (
           <aside class='animate' id='sidebar'>
-            <h2 class='mb-4 flex items-center text-lg font-semibold'>
+            <h2 class='mb-4 flex items-center text-xl font-semibold'>
               <Icon name='tag-2' class='me-2' />
               Tags
             </h2>
@@ -134,8 +141,8 @@ const paginationProps = {
               ))}
             </ul>
             <span class='mt-4 block sm:text-end'>
-              <a aria-label='View post categories' href='/tags' data-astro-prefetch>
-                View all →
+              <a href='/tags' data-astro-prefetch>
+                View all<span class='sr-only'> tags</span> →
               </a>
             </span>
           </aside>

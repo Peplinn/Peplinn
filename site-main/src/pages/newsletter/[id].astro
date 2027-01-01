@@ -30,11 +30,11 @@ const meta = {
   <main class='mt-6 lg:mt-10'>
     <div id='content-header' class='animate'>
       <FormattedDate class='font-meta text-xs text-muted-foreground' date={issue.publishDate} />
-      <h1 class='mb-2 mt-1 text-3xl font-medium'>{issue.title}</h1>
+      <h1 class='mb-2 mt-1 text-2xl font-medium sm:text-3xl'>{issue.title}</h1>
       {issue.description && <p class='text-muted-foreground'>{issue.description}</p>}
     </div>
 
-    <article class='prose prose-pure dark:prose-invert mt-8 max-w-none' set:html={html} />
+    <article class='prose prose-pure dark:prose-invert mt-8 max-w-[60ch]' set:html={html} />
 
     {/* Someone reading a back issue is the likeliest person to subscribe. */}
     <div class='mt-12'>

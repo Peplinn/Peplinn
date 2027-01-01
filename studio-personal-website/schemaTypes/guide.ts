@@ -2,22 +2,25 @@ import {defineType, defineField} from 'sanity'
 import {baseContentFields} from './fields/baseContent'
 
 /**
- * A guide is an index document: a brief description of a topic followed by an
- * ordered list of steps. It is a separate document type rather than a third
+ * Called "Series" everywhere people see it. `name` stays `guide` because Sanity
+ * stores it on every document: change it and the saved ones drop out of the studio.
+ *
+ * A series is an index document: a brief description of a topic followed by an
+ * ordered list of parts. It is a separate document type rather than a third
  * `blogPost.type` value because it is structurally different - it has children
- * and lives under its own URL (/guides/<slug>) - not just presented differently.
+ * and lives under its own URL (/series/<slug>) - not just presented differently.
  * Folding it into `blogPost` would need a field hidden unless `type === 'guide'`,
- * and Sanity keeps data in hidden fields, so reclassifying a guide later would
- * silently orphan its steps.
+ * and Sanity keeps data in hidden fields, so reclassifying a series later would
+ * silently orphan its parts.
  */
 export const guide = defineType({
   name: 'guide',
-  title: 'Guide',
+  title: 'Series',
   type: 'document',
   fields: [
     ...baseContentFields,
 
-    // Same shape as blogPost's, so a guide gets a cover on the writing grid like
+    // Same shape as blogPost's, so a series gets a cover on the writing grid like
     // anything else rather than always falling back to its mark panel.
     defineField({
       name: 'heroImage',
@@ -45,9 +48,9 @@ export const guide = defineType({
 
     defineField({
       name: 'sections',
-      title: 'Steps',
+      title: 'Parts',
       type: 'array',
-      description: 'The steps of the guide, in the order readers should follow them.',
+      description: 'The parts of the series, in the order readers should follow them.',
       of: [{type: 'reference', to: [{type: 'guidePost'}]}],
       validation: r =>
         r.custom(async (sections, context) => {
@@ -62,7 +65,7 @@ export const guide = defineType({
             ''
           )
 
-          // A step used by two guides breaks which guide "owns" its URL. This is
+          // A part used by two series breaks which series "owns" its URL. This is
           // only a warning, not a hard error, since nothing on the site actually
           // enforces single ownership yet.
           const clashing: string[] = await client.fetch(
@@ -71,7 +74,7 @@ export const guide = defineType({
           )
 
           return clashing.length > 0
-            ? `Already used in: ${clashing.join(', ')} - a step should belong to one guide.`
+            ? `Already used in: ${clashing.join(', ')} - a part should belong to one series.`
             : true
         }).warning()
     })
@@ -84,10 +87,10 @@ export const guide = defineType({
     }
   ],
   preview: {
-    select: {title: 'title', steps: 'sections'},
-    prepare: ({title, steps}) => ({
+    select: {title: 'title', parts: 'sections'},
+    prepare: ({title, parts}) => ({
       title,
-      subtitle: `${steps?.length ?? 0} step${steps?.length === 1 ? '' : 's'}`
+      subtitle: `${parts?.length ?? 0} part${parts?.length === 1 ? '' : 's'}`
     })
   }
 })

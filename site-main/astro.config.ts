@@ -20,6 +20,7 @@ import {
   transformerNotationHighlight,
   updateStyle
 } from './src/plugins/shiki-transformers.ts'
+import { longCacheAssets } from './src/plugins/long-cache-assets.ts'
 import config from './src/site.config.ts'
 
 import sanity from '@sanity/astro';
@@ -31,11 +32,15 @@ export default defineConfig({
 
   trailingSlash: 'never',
 
-  adapter: vercel({
-    webAnalytics: {
-      enabled: true, // set to false when using @vercel/analytics@1.4.0
-    },
-  }),
+  // No `webAnalytics` here: BaseLayout already loads @vercel/analytics, and the
+  // adapter's copy would load on every page, including ones that opt out.
+  adapter: vercel(),
+
+  redirects: {
+    '/terms/list': '/privacy',
+    '/terms/privacy-policy': '/privacy'
+  },
+
   output: 'static',
 
   image: {
@@ -52,7 +57,8 @@ export default defineConfig({
         dataset: "production",
         useCdn: false, // for static builds
       }),
-    AstroPureIntegration(config)],
+    AstroPureIntegration(config),
+    longCacheAssets()],
 
   prefetch: true,
 

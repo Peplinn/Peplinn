@@ -23,7 +23,7 @@
  * Draw each contiguous block as ONE rect, never as a string of single cells -
  * otherwise every cell rounds its own corners and a bar reads as a stack of beads.
  *
- * Rects are the default, but not a rule for its own sake: `guide` strokes a
+ * Rects are the default, but not a rule for its own sake: `series` strokes a
  * diagonal, because a grid of axis-aligned rects cannot draw one. Reach for a
  * stroke only when the shape genuinely needs it, and keep it on currentColor.
  *
@@ -32,33 +32,37 @@
  * ThemeProvider.astro does.
  */
 export const CustomIcons = {
-  /** Five bars, varied heights: a distribution. The longest form. */
+  /**
+   * Three bars, varied heights: a distribution. Two cells wide, so it stays the
+   * heaviest mark at 14px, where five one-cell bars thinned out to hairlines.
+   */
   article:
-    '<g fill="currentColor"><rect x="3" y="16" width="2" height="4" rx="0.5"/><rect x="7" y="12" width="2" height="8" rx="0.5"/><rect x="11" y="6" width="2" height="14" rx="0.5"/><rect x="15" y="10" width="2" height="10" rx="0.5"/><rect x="19" y="14" width="2" height="6" rx="0.5"/></g>',
+    '<g fill="currentColor"><rect x="4" y="12" width="4" height="8" rx="0.5"/><rect x="10" y="4" width="4" height="16" rx="0.5"/><rect x="16" y="8" width="4" height="12" rx="0.5"/></g>',
 
   /**
    * Three plotted points rising left to right, joined by their trend line: a
    * progression, to be followed in order.
    *
-   * The dots are the note mark at half size, which is the one place the set
-   * quotes itself - a guide reads as several of the thing a note is one of. The
+   * The dots are the note mark made small, which is the one place the set
+   * quotes itself - a series reads as several of the thing a note is one of. The
    * connector is the only stroked element in the set, because a diagonal is the
    * one shape the grid of rects genuinely cannot draw. It is painted first so
    * the points sit on top of it.
    */
-  guide:
+  series:
     '<g fill="currentColor"><line x1="6" y1="16" x2="18" y2="8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><rect x="4" y="14" width="4" height="4" rx="0.5"/><rect x="10" y="10" width="4" height="4" rx="0.5"/><rect x="16" y="6" width="4" height="4" rx="0.5"/></g>',
 
   /** One rise: a single step out of a sequence. */
-  'guide-step':
+  'series-part':
     '<g fill="currentColor"><rect x="6" y="14" width="6" height="6" rx="0.5"/><rect x="12" y="8" width="6" height="12" rx="0.5"/></g>',
 
   /**
    * A single square, floating clear of the baseline - a scatter point rather than
    * a measurement. The off-baseline position is what makes it unmistakable at
-   * 14px against the bar forms.
+   * 14px against the bar forms. Ten units across: at six it was under 4px on
+   * screen, and next to a separator dot it read as punctuation.
    */
-  note: '<rect x="9" y="9" width="6" height="6" rx="0.5" fill="currentColor"/>',
+  note: '<rect x="7" y="7" width="10" height="10" rx="0.5" fill="currentColor"/>',
 
   /**
    * Horizontal bars, descending: a series of issues. Rotated 90 degrees from the

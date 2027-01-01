@@ -5,14 +5,14 @@ import {
 } from '@shikijs/transformers'
 import GithubSlugger from 'github-slugger'
 import { Marked } from 'marked'
-import type { Tokens } from 'marked'
+import type { MarkedExtension, Tokens } from 'marked'
 import markedFootnote from 'marked-footnote'
 import { gfmHeadingId } from 'marked-gfm-heading-id'
 import markedKatex from 'marked-katex-extension'
 import { createHighlighter } from 'shiki'
 
 import { markedCallouts } from './callouts'
-import { urlFor } from './sanity'
+import { gifStill, urlFor } from './sanity'
 
 const LANGS = [
   'js',
@@ -86,7 +86,7 @@ function codeRenderer(hl: Highlighter) {
     return `
       <figure class="astro-code relative group">
         ${html}
-        <div class="language absolute text-sm text-foreground px-3 py-1 top-2 right-16 opacity-50 group-hover:opacity-0 transition-opacity uppercase">
+        <div class="language absolute text-sm text-muted-foreground px-3 py-1 top-2 right-16 group-hover:opacity-0 transition-opacity uppercase">
           ${language}
         </div>
         <button class="copy absolute top-2 right-2 p-1 rounded border border-border bg-muted hover:bg-primary/10 transition-all" title="Copy code">
@@ -107,7 +107,7 @@ const SANITY_IMAGE_RE =
   /^https:\/\/cdn\.sanity\.io\/images\/[^/]+\/[^/]+\/[^/?]+-(\d+)x(\d+)\.(\w+)/i
 
 /** Widest the prose column ever gets, so the browser never fetches more than it needs. */
-const SIZES = '(min-width: 768px) 720px, 100vw'
+const SIZES = '(min-width: 768px) 680px, 100vw'
 
 const SRCSET_WIDTHS = [640, 960, 1280, 1920]
 
@@ -154,7 +154,7 @@ function renderVideo(href: string, alt: string) {
 function imageRenderer(eagerFirstImage: boolean) {
   let seen = 0
 
-  return function image(token: Tokens.Image) {
+  return function image(token: Pick<Tokens.Image, 'href' | 'text' | 'title'>) {
     const href = token.href ?? ''
     const alt = escapeAttr(token.text ?? '')
     const title = token.title ? ` title="${escapeAttr(token.title)}"` : ''
@@ -170,7 +170,9 @@ function imageRenderer(eagerFirstImage: boolean) {
     // queue: an un-resizable multi-megabyte GIF fetched at high priority starved
     // the hero image and pushed mobile LCP on the snowplow post to 17s.
     const eager = eagerFirstImage && seen++ === 0 && !isGif
-    const loading = eager ? 'loading="eager" fetchpriority="high"' : 'loading="lazy" decoding="async"'
+    const loading = eager
+      ? 'loading="eager" fetchpriority="high"'
+      : 'loading="lazy" decoding="async"'
 
     // Someone else's host: no dimensions are derivable and we cannot resize it,
     // so lazy loading is all that's on offer.
@@ -186,14 +188,21 @@ function imageRenderer(eagerFirstImage: boolean) {
     // animation belongs in a video (uploads over the Studio's GIF limit are
     // refused for exactly this reason).
     if (isGif) {
-      return `<img src="${escapeAttr(href)}" alt="${alt}"${title} ${dims} ${loading} />`
+      const img = `<img src="${escapeAttr(href)}" alt="${alt}"${title} ${dims} ${loading} />`
+      // A GIF cannot be paused, so readers who ask for reduced motion get a still.
+      const still = escapeAttr(gifStill(href, 1280) ?? href)
+      return `<picture><source media="(prefers-reduced-motion: reduce)" srcset="${still}">${img}</picture>`
     }
 
     // Never upscale: a 900px-wide original has nothing to offer at 1920.
     const widths = SRCSET_WIDTHS.filter((candidate) => candidate <= width)
     if (widths.length === 0) widths.push(width)
 
-    const render = (w: number) => urlFor(href).width(w).format('webp').quality(80).fit('max').url()
+    // The URL builder throws on a query string, even a stray `?`, and that would
+    // take the whole page down with it.
+    const original = href.split(/[?#]/)[0]
+    const render = (w: number) =>
+      urlFor(original).width(w).format('webp').quality(80).fit('max').url()
     const srcset = widths.map((w) => `${escapeAttr(render(w))} ${w}w`).join(', ')
     const src = escapeAttr(render(widths[widths.length - 1]))
 
@@ -201,16 +210,67 @@ function imageRenderer(eagerFirstImage: boolean) {
   }
 }
 
+function unescapeAttr(value: string) {
+  return value
+    .replace(/&quot;/g, '"')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&amp;/g, '&')
+}
+
 /**
- * Markdown may also contain raw `<img>` HTML, which marked passes straight through
- * without it ever reaching the renderer above. Give anything that escaped the same
- * lazy treatment.
+ * Markdown may also contain raw `<img>` HTML - the usual way to caption one, inside
+ * a `<figure>` - which marked passes straight through. Send a plain Sanity image
+ * through the renderer above, so it gets the same sizes, reserved space and zoom.
+ * One with attributes of its own keeps them, and is only made lazy.
  */
-function lazyLoadRawImages(html: string): string {
-  return html.replace(
-    /<img(?![^>]*\bloading=)([^>]*?)\/?>/gi,
-    '<img$1 loading="lazy" decoding="async">'
-  )
+function upgradeRawImages(html: string): string {
+  const render = imageRenderer(false)
+  return html.replace(/<img(?![^>]*\bloading=)([^>]*?)\/?>/gi, (_, attrs: string) => {
+    const found = Object.fromEntries(
+      [...attrs.matchAll(/([\w-]+)\s*=\s*"([^"]*)"/g)].map(([, name, value]) => [
+        name.toLowerCase(),
+        unescapeAttr(value)
+      ])
+    )
+    const plain = Object.keys(found).every((name) => ['src', 'alt', 'title'].includes(name))
+    if (found.src && plain && SANITY_IMAGE_RE.test(found.src)) {
+      return render({ href: found.src, text: found.alt ?? '', title: found.title ?? null })
+    }
+    return `<img${attrs} loading="lazy" decoding="async">`
+  })
+}
+
+/**
+ * Obsidian comments, `%%like this%%`, are notes to self: never print them. An
+ * extension rather than a search-and-replace, so code containing `%%` is untouched.
+ */
+function obsidianComments(): MarkedExtension {
+  return {
+    extensions: [
+      {
+        name: 'obsidianComment',
+        level: 'inline',
+        start: (src) => src.indexOf('%%'),
+        tokenizer(src) {
+          const match = /^%%[\s\S]+?%%/.exec(src)
+          return match ? { type: 'obsidianComment', raw: match[0] } : undefined
+        },
+        renderer: () => ''
+      }
+    ]
+  }
+}
+
+/**
+ * marked-footnote adds its own hidden "Footnotes" heading. When the author has
+ * written one, that left screen readers with two; keep the author's.
+ */
+function dropDuplicateFootnoteHeading(html: string): string {
+  if (!/<h[1-6] id="footnotes">/.test(html)) return html
+  return html
+    .replace(/<h2 id="footnote-label"[^>]*>[\s\S]*?<\/h2>\n?/, '')
+    .replace(/aria-describedby="footnote-label"/g, 'aria-describedby="footnotes"')
 }
 
 /**
@@ -250,6 +310,7 @@ async function createMarked(eagerFirstImage = true) {
   instance.use(markedCallouts())
   instance.use(gfmHeadingId())
   instance.use(markedFootnote())
+  instance.use(obsidianComments())
   return instance
 }
 
@@ -260,7 +321,43 @@ async function createMarked(eagerFirstImage = true) {
 export async function renderMarkdown(markdown: string, { hasHero = false } = {}) {
   const instance = await createMarked(!hasHero)
   const html = await instance.parse(markdown || '')
-  return addHeadingAnchors(lazyLoadRawImages(html))
+  return addHeadingAnchors(dropDuplicateFootnoteHeading(upgradeRawImages(html)))
+}
+
+/**
+ * The same markdown for feed readers, which run no scripts and load none of our
+ * CSS: plain code blocks, MathML instead of KaTeX's styled spans, clips with their
+ * own controls, no icons, and absolute URLs.
+ */
+export async function renderFeedMarkdown(markdown: string, site: URL) {
+  const instance = new Marked()
+  instance.use({
+    renderer: {
+      image(token: Tokens.Image) {
+        const href = token.href ?? ''
+        const alt = escapeAttr(token.text ?? '')
+        if (VIDEO_RE.test(href)) {
+          const src = escapeAttr(href.replace(VIDEO_DIMS_RE, ''))
+          return `<video src="${src}" controls loop playsinline preload="metadata"></video>`
+        }
+        const sanity = SANITY_IMAGE_RE.exec(href)
+        const resizable = sanity && sanity[3].toLowerCase() !== 'gif'
+        const src = resizable
+          ? urlFor(href.split(/[?#]/)[0]).width(1280).format('webp').quality(80).fit('max').url()
+          : href
+        return `<img src="${escapeAttr(src)}" alt="${alt}" />`
+      }
+    }
+  })
+  instance.use(markedKatex({ throwOnError: false, output: 'mathml' }))
+  instance.use(markedCallouts())
+  instance.use(markedFootnote())
+  instance.use(obsidianComments())
+
+  const html = await instance.parse(markdown || '')
+  return html
+    .replace(/<svg[\s\S]*?<\/svg>/g, '')
+    .replace(/(\s(?:href|src)=")\/(?!\/)/g, `$1${site.origin}/`)
 }
 
 /** Headings for the sidebar TOC, slugged to match `gfmHeadingId`'s anchors. */

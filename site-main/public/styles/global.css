@@ -14,11 +14,10 @@
   animation: 300ms fade-in-up;
   animation-fill-mode: forwards;
 }
-@media (prefers-reduced-motion) {
+@media (prefers-reduced-motion: reduce) {
   .animate {
-    opacity: 0;
-    animation: 100ms fade-in-up;
-    animation-fill-mode: forwards;
+    opacity: 1;
+    animation: none;
   }
 }
 #content-header {
@@ -211,6 +210,13 @@ span.katex-display {
   .astro-code,
   .astro-code pre span {
     color: var(--shiki-dark) !important;
+  }
+}
+
+/* Narrow screens: the language name sat on top of the first line of code */
+@media (max-width: 639.9px) {
+  .astro-code .language {
+    display: none;
   }
 }
 

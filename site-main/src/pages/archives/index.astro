@@ -3,7 +3,7 @@ import { Button } from 'astro-pure/user'
 import PageLayout from '@/layouts/BaseLayout.astro'
 import WritingRow from '@/components/writing/WritingRow.astro'
 
-import { getSanityPosts, type WritingCollectionPost } from '../../lib/sanity'
+import { getPostList, type WritingCollectionPost } from '../../lib/sanity'
 import { groupSanityPostsByYear } from '../../lib/sanity-helpers'
 import { CACHE, cacheable } from '../../lib/ssr'
 
@@ -11,13 +11,16 @@ export const prerender = false
 
 cacheable(Astro.response.headers, CACHE.listing)
 
-const allPosts = await getSanityPosts()
+const allPosts = await getPostList()
 const allPostsByDate = [...allPosts].sort(
   (a, b) =>
     new Date(b.data.updatedDate ?? b.data.publishDate ?? 0).valueOf() -
     new Date(a.data.updatedDate ?? a.data.publishDate ?? 0).valueOf()
 )
-const allPostsByYear = Object.entries(groupSanityPostsByYear(allPostsByDate))
+// Year keys look like numbers, which JavaScript always lists smallest first
+const allPostsByYear = Object.entries(groupSanityPostsByYear(allPostsByDate)).sort(
+  ([a], [b]) => Number(b) - Number(a)
+)
 
 const meta = {
   description: 'A list of all the years of writing my posts.',
@@ -26,11 +29,11 @@ const meta = {
 ---
 
 <PageLayout {meta}>
-  <Button title='Back' href='/writing' variant='back' />
+  <Button title='Writing' href='/writing' variant='back' />
 
   <main class='mt-6 lg:mt-10'>
     <div id='content-header' class='animate'>
-      <h1 class='mb-6 text-3xl font-medium'>Archives</h1>
+      <h1 class='mb-6 text-2xl font-medium sm:text-3xl'>Archives</h1>
     </div>
 
     {allPosts.length === 0 && <p>No posts yet.</p>}
@@ -40,7 +43,7 @@ const meta = {
         allPostsByYear.map(([year, posts]) => (
           <div class='relative mt-20'>
             <h2
-              class='absolute -start-6 -top-16 z-0 text-9xl font-bold text-transparent opacity-10'
+              class='absolute start-0 -top-10 z-0 text-7xl font-bold text-transparent opacity-10 sm:-start-6 sm:-top-16 sm:text-9xl'
               style='-webkit-text-stroke-width:2px;-webkit-text-stroke-color:hsl(var(--foreground)/var(--un-text-opacity))'
             >
               <samp class='font-meta'>{year}</samp>

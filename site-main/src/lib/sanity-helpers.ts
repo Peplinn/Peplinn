@@ -8,7 +8,7 @@ import { POST_KINDS, type PostKind, type WritingCollectionPost } from './sanity'
  */
 export const KINDS: Record<PostKind, { label: string; icon: keyof typeof Icons }> = {
   article: { label: 'Article', icon: 'article' },
-  guide: { label: 'Guide', icon: 'guide' },
+  series: { label: 'Series', icon: 'series' },
   note: { label: 'Note', icon: 'note' }
 }
 
@@ -36,13 +36,13 @@ export function getSanityTags(posts: WritingCollectionPost[]) {
 }
 
 /**
- * Where a post lives. Articles and notes sit at /writing/<slug>; a guide is its
- * own document type with children, so it lives at /guides/<slug> and its steps
+ * Where a post lives. Articles and notes sit at /writing/<slug>; a series is its
+ * own document type with children, so it lives at /series/<slug> and its parts
  * hang underneath. One helper because four places build this link - listings,
  * rows, the feed and the search index - and they must not drift apart.
  */
 export function postHref(post: WritingCollectionPost): string {
-  return post.data.kind === 'guide' ? `/guides/${post.slug}` : `/writing/${post.slug}`
+  return post.data.kind === 'series' ? `/series/${post.slug}` : `/writing/${post.slug}`
 }
 
 /**

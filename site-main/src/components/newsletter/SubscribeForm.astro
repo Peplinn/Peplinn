@@ -27,7 +27,7 @@ const subtle = variant === 'subtle'
     subtle ? 'border-b pb-6' : 'rounded-xl border bg-muted/50 px-4 py-3'
   ]}
 >
-  <h2 class:list={['font-display font-medium', subtle ? 'mb-2 text-lg' : 'mb-3 text-xl']}>
+  <h2 class:list={['font-display font-medium', 'text-xl', subtle ? 'mb-2' : 'mb-3']}>
     My email list
   </h2>
   <form
@@ -61,6 +61,12 @@ const subtle = variant === 'subtle'
     </button>
   </form>
 
+  <p class='mt-2 text-xs text-muted-foreground'>
+    You'll get an email to confirm first. <a
+      class='underline underline-offset-4 hover:text-primary'
+      href='/privacy'>What happens to your address</a
+    >
+  </p>
   <p
     class='subscribe-message mt-2 text-xs text-muted-foreground empty:mt-0'
     role='status'

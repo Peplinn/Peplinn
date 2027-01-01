@@ -76,19 +76,20 @@ const toc = generateToc(headings)
       })
 
       this.tocLinks.forEach(({ element: el, progressBar: bar, slug }, i) => {
-        const { inView, progress } = this.headingProgress[slug]
-        if (this.headingProgress[slug]) {
+        const state = this.headingProgress[slug]
+        if (state) {
+          const { inView, progress } = state
           el.classList.toggle('highlight', inView)
           el.classList.toggle('highlight-bg-translucent', inView)
           el.classList.toggle(
             'rounded-t-2xl',
-            inView && (i == 0 || !this.headingProgress[this.tocLinks[i - 1]?.slug].inView)
+            inView && (i == 0 || !this.headingProgress[this.tocLinks[i - 1]?.slug]?.inView)
           )
           el.classList.toggle(
             'rounded-b-2xl',
             inView &&
               (i == this.tocLinks.length - 1 ||
-                !this.headingProgress[this.tocLinks[i + 1]?.slug].inView)
+                !this.headingProgress[this.tocLinks[i + 1]?.slug]?.inView)
           )
           bar.classList.toggle('is-read', !inView && progress == 1)
           bar.classList.toggle('highlight-bg', inView)
@@ -111,16 +112,32 @@ const toc = generateToc(headings)
               directHeading.textContent || '',
               link.element.getAttribute('href')
             )
-            directHeading.scrollIntoView({ behavior: 'smooth' })
+            const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+            directHeading.scrollIntoView({ behavior: still ? 'auto' : 'smooth' })
           } else {
             console.warn(`No heading found for slug: ${link.slug}`)
           }
         })
       })
 
-      // Initial first and listen to scroll event
-      setInterval(this.updatePositionAndStyle, 100)
-      window.addEventListener('scroll', this.updatePositionAndStyle)
+      // Only when something moved, and at most once a frame. Skipped while the list
+      // is hidden, as it is on phones until the drawer opens.
+      let queued = false
+      const update = () => {
+        if (queued) return
+        queued = true
+        requestAnimationFrame(() => {
+          queued = false
+          if (this.offsetParent !== null) this.updatePositionAndStyle()
+        })
+      }
+      window.addEventListener('scroll', update, { passive: true })
+      // Pictures and fonts that load late move the headings. Observing the list too
+      // catches the moment the drawer shows it.
+      const observer = new ResizeObserver(update)
+      observer.observe(this)
+      const content = document.querySelector('#content')
+      if (content) observer.observe(content)
     }
   }
 
@@ -128,6 +145,10 @@ const toc = generateToc(headings)
 </script>
 
 <style>
+  /* An inline element never reports a size change, which the script waits for */
+  toc-heading {
+    display: block;
+  }
   toc-heading :global(.toc-item) {
     display: flow-root;
   }

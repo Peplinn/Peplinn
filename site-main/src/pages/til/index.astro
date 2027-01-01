@@ -34,11 +34,11 @@ const meta = {
 ---
 
 <PageLayout {meta}>
-  <Button title='Home' href='/' variant='back' />
+  <Button title='Writing' href='/writing' variant='back' />
 
   <main class='mt-6 lg:mt-10'>
     <div id='content-header' class='animate'>
-      <h1 class='mb-2 text-3xl font-medium'>TIL</h1>
+      <h1 class='mb-2 text-2xl font-medium sm:text-3xl'>TIL</h1>
     </div>
 
     <section id='content' class='animate' aria-label='TIL timeline'>
@@ -48,7 +48,7 @@ const meta = {
         ) : (
           <ol class={`til-timeline ${hasMore ? 'has-more' : ''}`}>
             {rendered.map((entry) => (
-              <li class='til-entry relative border-s border-border ps-6 pb-10 last:pb-0'>
+              <li id={entry.slug} class='til-entry relative scroll-mt-20 border-s border-border ps-6 pb-10 last:pb-0'>
                 {/* timeline node */}
                 <span
                   class='absolute -start-[5px] top-1.5 size-[9px] rounded-full border-2 border-background bg-muted-foreground'
@@ -59,7 +59,7 @@ const meta = {
                   date={entry.publishDate}
                 />
                 <h2 class='mt-1 text-lg font-medium'>{entry.title}</h2>
-                <div class='prose prose-pure dark:prose-invert mt-2 max-w-none text-base'>
+                <div class='prose prose-pure dark:prose-invert mt-2 max-w-[60ch] text-base'>
                   <div set:html={entry.html} />
                 </div>
                 {/* Plain labels, not links: /tags/<tag> lists blog posts, so a

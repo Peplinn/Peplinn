@@ -28,7 +28,9 @@
 }
 html {
   font-family: var(--font-body);
-  font-size: 17.5px;
+  /* 17.5px at the browser default of 16px. A percentage, so a reader who sets
+     larger text in their browser gets it. */
+  font-size: 109.375%;
 }
 
 /* Headings and UI chrome keep a distinct display face; body copy stays Albert Sans. */
@@ -75,7 +77,7 @@ footer {
   --card-foreground: 240 10% 3.9%;
   --popover: 0 0% 100%;
   --popover-foreground: 240 10% 3.9%;
-  --primary: 200 29% 45%;
+  --primary: 200 29% 41%;
   --primary-foreground: 0 0% 92.5%;
   --secondary: 240 4.8% 95.9%;
   --secondary-foreground: 240 5.9% 10%;
@@ -341,6 +343,46 @@ details.callout:not([open]) {
   margin: 0 auto;
   border-radius: var(--radius);
   background-color: hsl(var(--muted) / 1);
+}
+
+/* One grey for article text and one for captions, from the site's own colours. They
+   came from the typography plugin's palette and matched nothing else here. */
+.prose,
+.dark .prose {
+  --un-prose-body: hsl(var(--foreground) / 0.85);
+  --un-prose-captions: hsl(var(--muted-foreground));
+}
+
+/* Footnote marks are a few pixels wide. An invisible margin makes them tappable
+   (24px or more) without moving the text. */
+a[data-footnote-ref],
+a[data-footnote-backref] {
+  position: relative;
+}
+a[data-footnote-ref]::after,
+a[data-footnote-backref]::after {
+  content: '';
+  position: absolute;
+  inset: -0.35rem -0.6rem;
+}
+
+/* First Tab stop on every page; off-screen until then */
+.skip-link {
+  position: absolute;
+  inset-inline-start: 1rem;
+  top: -4rem;
+  z-index: 60;
+  border-radius: var(--radius);
+  background-color: hsl(var(--foreground));
+  color: hsl(var(--background));
+  padding: 0.5rem 1rem;
+}
+.skip-link:focus {
+  top: 1rem;
+  color: hsl(var(--background));
+}
+#main:focus {
+  outline: none;
 }
 
 /* Heading permalinks fade in on hover (see uno.config.ts). Touch screens have no

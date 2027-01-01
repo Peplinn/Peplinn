@@ -1,8 +1,8 @@
 import type { APIRoute } from 'astro'
 
 import { isVisualization, VISUALIZATIONS_HREF } from '../lib/projects'
-import { getSanityPosts, getSanityProjects } from '../lib/sanity'
-import { postHref } from '../lib/sanity-helpers'
+import { getNewsletterIssues, getSanityPosts, getSanityProjects, getTils } from '../lib/sanity'
+import { KINDS, postHref } from '../lib/sanity-helpers'
 import { CACHE, cacheable } from '../lib/ssr'
 
 export const prerender = false
@@ -22,9 +22,6 @@ export type SearchEntry = {
   body: string
 }
 
-/** Body text past this point is dead weight in the payload and never snippeted. */
-const MAX_BODY_CHARS = 12000
-
 /**
  * Markdown reads badly as a snippet - link syntax, fences and heading markers all
  * end up in the excerpt. This strips the markup rather than rendering it, since the
@@ -33,27 +30,42 @@ const MAX_BODY_CHARS = 12000
 function toPlainText(markdown: string): string {
   return markdown
     .replace(/```[\s\S]*?```/g, ' ')
+    // Obsidian comments are private notes
+    .replace(/%%[\s\S]+?%%/g, ' ')
+    // Footnote markers and callout types
+    .replace(/\[\^[^\]]+\]:?/g, '')
+    .replace(/\[![\w-]+\][+-]?/g, '')
+    // Maths: keep the letters, drop the markup. A `$` before a digit is a price.
+    .replace(/\$\$[\s\S]*?\$\$/g, ' ')
+    .replace(/\$(?![\s\d])([^$\n]+?)\$/g, (_, tex: string) => tex.replace(/[\\{}]/g, ''))
     .replace(/`([^`]*)`/g, '$1')
     .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
     .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
     .replace(/<[^>]+>/g, ' ')
     .replace(/^\s{0,3}[#>]+\s*/gm, '')
+    // Table rules and cell walls
+    .replace(/^\s*\|?[\s:|-]*-{3,}[\s:|-]*$/gm, ' ')
+    .replace(/\|/g, ' ')
     .replace(/^\s{0,3}([-*_])\s*\1\s*\1[\s*\-_]*$/gm, ' ')
     .replace(/[*_~]/g, '')
     .replace(/\s+/g, ' ')
     .trim()
-    .slice(0, MAX_BODY_CHARS)
 }
 
 export const GET: APIRoute = async () => {
-  const [posts, projects] = await Promise.all([getSanityPosts(), getSanityProjects()])
+  const [posts, projects, tils, issues] = await Promise.all([
+    getSanityPosts(),
+    getSanityProjects(),
+    getTils(),
+    getNewsletterIssues()
+  ])
 
   const entries: SearchEntry[] = [
     ...posts.map((post) => ({
       id: `writing:${post.slug}`,
       title: post.data.title,
       url: postHref(post),
-      kind: 'Writing',
+      kind: KINDS[post.data.kind].label,
       description: post.data.description,
       tags: post.data.tags,
       date: post.data.publishDate.toISOString(),
@@ -71,6 +83,27 @@ export const GET: APIRoute = async () => {
           .filter(Boolean)
           .join('\n\n')
       )
+    })),
+    ...tils.map((til) => ({
+      id: `til:${til.slug}`,
+      title: til.title,
+      // `?all`, because the page otherwise stops at the newest ten
+      url: `/til?all#${til.slug}`,
+      kind: 'TIL',
+      description: '',
+      tags: til.tags,
+      date: til.publishDate.toISOString(),
+      body: toPlainText(til.content)
+    })),
+    ...issues.map((issue) => ({
+      id: `newsletter:${issue.slug}`,
+      title: issue.title,
+      url: `/newsletter/${issue.slug}`,
+      kind: 'Newsletter',
+      description: issue.description,
+      tags: [],
+      date: issue.publishDate.toISOString(),
+      body: toPlainText(issue.content)
     }))
   ]
 

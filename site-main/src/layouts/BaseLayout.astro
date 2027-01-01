@@ -2,7 +2,7 @@
 import Analytics from '@vercel/analytics/astro'
 import SpeedInsights from '@vercel/speed-insights/astro'
 
-import { Footer, Header, ThemeProvider } from 'astro-pure/components/basic'
+import { Footer, Header, ThemeProvider, ToastIcon } from 'astro-pure/components/basic'
 import type { SiteMeta } from 'astro-pure/types'
 import BaseHead from '@/components/BaseHead.astro'
 import config from '@/site-config'
@@ -20,11 +20,14 @@ import '@/assets/styles/app.css'
 interface Props {
   meta: SiteMeta
   highlightColor?: string
+  /** Off for pages whose address holds personal data: analytics records the full URL. */
+  analytics?: boolean
 }
 
 const {
   meta: { articleDate, description = config.description, noindex, ogImage, title },
   highlightColor,
+  analytics = true,
   ...props
 } = Astro.props
 ---
@@ -33,11 +36,12 @@ const {
   <head>
     <BaseHead {articleDate} {description} {noindex} {ogImage} {title} />
     <ThemeProvider />
-    <Analytics />
-    <SpeedInsights />
+    {analytics && <Analytics />}
+    {analytics && <SpeedInsights />}
   </head>
 
   <body class='flex justify-center bg-background text-foreground' {...props}>
+    <a href='#main' class='skip-link'>Skip to content</a>
     {
       highlightColor && (
         <div
@@ -51,11 +55,13 @@ const {
       class='w-full max-w-[70rem] px-4 sm:px-7 lg:px-10 min-h-[100dvh] flex flex-col justify-between'
     >
       <Header />
-      <div class='flex-1 w-full'>
+      <div class='flex-1 w-full' id='main' tabindex='-1'>
         <slot />
       </div>
       <Footer />
     </div>
+
+    <ToastIcon />
 
     {/* Set highlight color */}
     <style define:vars={{ highlightColor }}>

@@ -12,8 +12,8 @@ import { Icon } from 'astro-pure/user'
       type='search'
       name='q'
       class='w-full rounded-xl border-2 bg-transparent py-2 pe-3 ps-10 outline-none transition-colors focus:border-foreground'
-      placeholder='Search posts and projects'
-      aria-label='Search posts and projects'
+      placeholder='Search the site'
+      aria-label='Search the site'
       aria-describedby='search-status'
       aria-controls='search-results'
       autocomplete='off'
@@ -58,7 +58,9 @@ import { Icon } from 'astro-pure/user'
   /** Field weights. A title hit should always outrank a passing mention in prose. */
   const WEIGHTS = { title: 12, tags: 6, description: 4, body: 1 }
   const MAX_RESULTS = 20
-  const SNIPPET_RADIUS = 90
+  /** Little before the match and more after: phones only show two lines of it. */
+  const SNIPPET_BEFORE = 30
+  const SNIPPET_AFTER = 150
 
   const HTML_ESCAPES: Record<string, string> = {
     '&': '&amp;',
@@ -129,10 +131,12 @@ import { Icon } from 'astro-pure/user'
       const found = lower.indexOf(term)
       if (found !== -1 && (at === -1 || found < at)) at = found
     }
-    if (at === -1) return source.slice(0, SNIPPET_RADIUS * 2).trim()
+    if (at === -1) return source.slice(0, SNIPPET_AFTER).trim()
 
-    const start = Math.max(0, at - SNIPPET_RADIUS)
-    const end = Math.min(source.length, at + SNIPPET_RADIUS)
+    // Starts on a whole word
+    const from = Math.max(0, at - SNIPPET_BEFORE)
+    const start = from === 0 ? 0 : Math.min(at, source.indexOf(' ', from) + 1)
+    const end = Math.min(source.length, at + SNIPPET_AFTER)
     const lead = start > 0 ? '…' : ''
     const tail = end < source.length ? '…' : ''
     return lead + source.slice(start, end).trim() + tail
