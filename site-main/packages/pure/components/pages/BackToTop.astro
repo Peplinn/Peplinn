@@ -38,7 +38,8 @@ const { header: headerName, content: contentName, needPercent = false } = Astro.
 
   // Scroll to top
   scrollBtn?.addEventListener('click', () => {
-    document.documentElement.scrollTo({ behavior: 'smooth', top: 0 })
+    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    document.documentElement.scrollTo({ behavior: still ? 'auto' : 'smooth', top: 0 })
   })
 
   // Only show the action buttons once the page heading has scrolled out of view

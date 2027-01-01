@@ -12,29 +12,53 @@ interface Props {
   back?: string
   /** Reading-progress readout in the floating button. Articles only. */
   progress?: boolean
+  /** Whether the `sidebar` slot is filled. Without one, no column or phone drawer is drawn. */
+  sidebar?: boolean
+  /** Use the full page width rather than a readable text width. For card grids. */
+  wide?: boolean
 }
 
-const { meta, highlightColor, back = '/', progress = false, ...props } = Astro.props
+const {
+  meta,
+  highlightColor,
+  back = '/',
+  progress = false,
+  sidebar = false,
+  wide = false,
+  ...props
+} = Astro.props
+
+// Names where the button goes, as the other pages do
+const backTitle = { '/': 'Home', '/writing': 'Writing', '/projects': 'Projects' }[back] ?? 'Back'
+
+// About 75 characters a line. (`ch` is the width of a zero, wider than most letters.)
+const textWidth = !wide && 'max-w-[60ch]'
 ---
 
 <PageLayout {meta} {highlightColor} {...props}>
-  <Button title='Back' href={back} variant='back' />
-  <main class='mt-6 items-start gap-x-10 md:flex'>
+  <Button title={backTitle} href={back} variant='back' />
+  <main class='mt-6 items-start justify-between gap-x-10 md:flex'>
     {/* Sidebar */}
-    <aside
-      class='animate top-20 min-w-48 basis-60 overflow-y-auto max-md:hidden z-40 fixed md:sticky md:order-2 lg:shrink-0 max-md:border max-md:px-4 max-md:py-3 max-md:bg-muted max-md:rounded-xl'
-      id='sidebar'
-    >
-      <slot name='sidebar' />
-    </aside>
-    <div
-      id='sidebar-shade'
-      class='fixed top-0 start-0 w-full h-full'
-      style='display:none;background-color:#00000091;z-index:31'
-    >
-    </div>
+    {
+      sidebar && (
+        <>
+          <aside
+            class='animate top-20 min-w-48 basis-60 overflow-y-auto max-md:hidden z-40 fixed md:sticky md:order-2 lg:shrink-0 max-md:border max-md:px-4 max-md:py-3 max-md:bg-muted max-md:rounded-xl'
+            id='sidebar'
+            aria-label='Contents'
+          >
+            <slot name='sidebar' />
+          </aside>
+          <div
+            id='sidebar-shade'
+            class='fixed top-0 start-0 w-full h-full'
+            style='display:none;background-color:#00000091;z-index:31'
+          />
+        </>
+      )
+    }
 
-    <article class='min-w-0 grow'>
+    <article class={cn('min-w-0 grow', textWidth)}>
       {/* Content header */}
       <div id='content-header' class='animate'>
         <slot name='header' />
@@ -53,25 +77,34 @@ const { meta, highlightColor, back = '/', progress = false, ...props } = Astro.p
     </article>
   </main>
 
-  <div class='bottom mt-6 items-start gap-x-10 md:flex'>
+  <div class='bottom mt-6 items-start justify-between gap-x-10 md:flex'>
     {/* Bottom */}
-    <div class='flex-1 text-muted-foreground md:min-w-[50ch]'>
+    <div class={cn('grow text-muted-foreground md:min-w-[45ch]', textWidth)}>
       <slot name='bottom' />
     </div>
-    <div class='min-w-48 basis-60'>
-      <slot name='bottom-sidebar' />
-    </div>
+    {
+      sidebar && (
+        <div class='min-w-48 basis-60'>
+          <slot name='bottom-sidebar' />
+        </div>
+      )
+    }
   </div>
 
   <BackToTop header='content-header' content='content' needPercent={progress}>
-    <button
-      slot='other-icons'
-      aria-label='Toggle sidebar'
-      class='size-10 flex items-center justify-center rounded-full border-2 border-transparent bg-muted text-muted-foreground duration-300 hover:border-border/75 md:hidden sm:size-12'
-      id='sidebar-btn'
-    >
-      <Icon name='list' />
-    </button>
+    <Fragment slot='other-icons'>
+      {
+        sidebar && (
+          <button
+            aria-label='Toggle sidebar'
+            class='size-10 flex items-center justify-center rounded-full border-2 border-transparent bg-muted text-muted-foreground duration-300 hover:border-border/75 md:hidden sm:size-12'
+            id='sidebar-btn'
+          >
+            <Icon name='list' />
+          </button>
+        )
+      }
+    </Fragment>
   </BackToTop>
 </PageLayout>
 
@@ -102,7 +135,12 @@ const { meta, highlightColor, back = '/', progress = false, ...props } = Astro.p
   })
 </script>
 <style>
-  @media (min-width: 770px) {
+  /*
+   * These must meet exactly at UnoCSS's `md` (768px), which switches the markup
+   * above from drawer to column. When they overlapped, a 768px tablet got both:
+   * a drawer-width column that slid in on load and pushed the page sideways.
+   */
+  @media (min-width: 768px) {
     /*
      * The sidebar used to carry an inline `height: calc(100vh - 7rem)`. On desktop
      * it sits in the flex row, so that fixed height became the row's height and any
@@ -116,12 +154,12 @@ const { meta, highlightColor, back = '/', progress = false, ...props } = Astro.p
     }
   }
 
-  @media (min-width: 769px) {
+  @media (min-width: 768px) {
     #sidebar-shade {
       display: none !important;
     }
   }
-  @media (max-width: 769px) {
+  @media (max-width: 767.9px) {
     aside.show {
       display: block !important;
       opacity: 1;

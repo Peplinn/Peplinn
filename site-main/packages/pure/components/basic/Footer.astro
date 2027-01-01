@@ -26,7 +26,7 @@ const footerLink2 = footerConf.links?.filter(({ pos }) => pos === 2) || []
   <div class='border-t pt-5'>
     <div class='flex items-center gap-y-3 max-sm:flex-col sm:justify-between sm:gap-y-0'>
       <div
-        class='flex items-center gap-x-4 gap-y-2 text-muted-foreground max-sm:flex-col max-sm:text-center [&_a]:text-foreground'
+        class='flex items-center gap-x-4 gap-y-2 text-muted-foreground max-sm:flex-col max-sm:text-center [&_a]:text-foreground [&_a]:underline [&_a]:underline-offset-4'
       >
         {/* Position 1 */}
         {
@@ -45,18 +45,14 @@ const footerLink2 = footerConf.links?.filter(({ pos }) => pos === 2) || []
         }
         {/* Position 2 */}
         <div>
-          {config.footer.year}
+          &copy; <span id='footer-year'>{new Date().getFullYear()}</span>{' '}
           {config.author}
           {' | '}
           { footerConf.credits && (
             <> Built with
-            <a href='https://github.com/withastro/astro' target='_blank'>
-              Astro
-            </a>
+            <a href='https://github.com/withastro/astro' target='_blank'>Astro</a>
             &
-            <a href='https://github.com/cworld1/astro-theme-pure' target='_blank'>
-              Pure
-            </a>
+            <a href='https://github.com/cworld1/astro-theme-pure' target='_blank'>Pure</a>
             </>
             )}
           {
@@ -89,3 +85,8 @@ const footerLink2 = footerConf.links?.filter(({ pos }) => pos === 2) || []
     </div>
   </div>
 </footer>
+
+{/* A few pages are built once and kept, so their year would stop at the last deploy */}
+<script is:inline>
+  document.getElementById('footer-year').textContent = new Date().getFullYear()
+</script>

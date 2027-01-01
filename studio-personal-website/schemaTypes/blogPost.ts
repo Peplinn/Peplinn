@@ -12,10 +12,10 @@ export const blogPost = defineType({
     // First, deliberately: this has to sit above `content`, because the markdown
     // editor is full-height and anything after it is effectively invisible.
     //
-    // Presentation tier, not structure. Guides are a separate document type
+    // Presentation tier, not structure. Series are a separate document type
     // because they carry ordered children and live under their own URL - folding
     // them in here would mean a conditional field, and Sanity keeps the data in
-    // hidden fields, so reclassifying a guide would silently orphan its steps.
+    // hidden fields, so reclassifying a series would silently orphan its parts.
     defineField({
       name: 'type',
       title: 'Kind of writing',

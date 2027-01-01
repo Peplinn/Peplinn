@@ -4,9 +4,16 @@ import { Icon } from '../user'
 
 // 1. Determine if we are on the homepage
 const isHomePage = Astro.url.pathname === '/' || Astro.url.pathname === '';
+
+// The menu item the reader is under. Some pages belong to one without sharing its path.
+const path = Astro.url.pathname.replace(/\/$/, '')
+const section = /^\/(series|archives|tags|til)(\/|$)/.test(path) ? '/writing' : path
+const currentFor = (link: string) =>
+  path === link ? 'page' : section === link || section.startsWith(`${link}/`) ? 'true' : undefined
 ---
 
 <header-component
+  role='banner'
   class='group sticky top-4 z-50 max-md:z-30 mb-12 flex items-center justify-between rounded-xl border border-transparent max-sm:py-1 sm:rounded-2xl'
 >
   {/* 2. Conditionally hide Brand on Desktop (sm) if isHomePage is true */}
@@ -28,8 +35,9 @@ const isHomePage = Astro.url.pathname === '/' || Astro.url.pathname === '';
     ]}
   >
     {/* Menu links */}
-    <div
+    <nav
       id='headerExpandContent'
+      aria-label='Main'
       class='end-0 start-0 top-12 grid border border-transparent group-[.not-top]:rounded-xl group-[.expanded]:opacity-100 dark:group-[.expanded.not-top]:bg-muted max-sm:absolute max-sm:opacity-0 max-sm:group-[.not-top]:border-border max-sm:group-[.expanded.not-top]:bg-background max-sm:group-[.not-top]:px-4 max-sm:group-[.not-top]:py-2 sm:grid-rows-1'
     >
       {/* 3. Adjust alignment: 
@@ -47,7 +55,7 @@ const isHomePage = Astro.url.pathname === '/' || Astro.url.pathname === '';
             <a
               href={item.link}
               class='w-full flex-none grow py-2 text-right font-medium transition-none hover:text-primary sm:w-fit sm:px-3'
-              aria-label='Nav menu item'
+              aria-current={currentFor(item.link)}
             >
               {item.title}
             </a>
@@ -55,7 +63,7 @@ const isHomePage = Astro.url.pathname === '/' || Astro.url.pathname === '';
         }
         {/* Search link removed from here */}
       </div>
-    </div>
+    </nav>
 
     {/* Buttons: Search, Dark Mode, Menu Toggle */}
     <div class='z-30 flex gap-x-4 group-[.not-top]:gap-x-2' style='transition:gap 0.3s'>
@@ -73,13 +81,15 @@ const isHomePage = Astro.url.pathname === '/' || Astro.url.pathname === '';
         id='toggleDarkMode'
         class='group/dark box-content size-5 rounded-md border p-1.5 transition-colors hover:bg-border sm:group-[.not-top]:rounded-xl'
       >
-        <span class='sr-only'>Dark Theme</span>
+        <span class='sr-only' id='themeLabel'>Change theme</span>
         <Icon class='system size-5 group-hover/dark:text-primary' name='computer' />
         <Icon class='light hidden size-5 group-hover/dark:text-primary' name='sun' />
         <Icon class='dark hidden size-5 group-hover/dark:text-primary' name='moon' />
       </button>
       <button
         id='toggleMenu'
+        aria-expanded='false'
+        aria-controls='headerExpandContent'
         class='rounded-md border p-1.5 transition-colors hover:bg-border sm:hidden sm:group-[.not-top]:rounded-xl'
       >
         <span class='sr-only'>Menu</span>
@@ -88,6 +98,10 @@ const isHomePage = Astro.url.pathname === '/' || Astro.url.pathname === '';
     </div>
   </div>
 </header-component>
+
+{/* Covers the page under an open phone menu, so a tap outside closes the menu
+    instead of following whatever was tapped. */}
+<div id='menu-backdrop' class='fixed inset-0 z-20 sm:hidden' hidden></div>
 
 {/* Use inline to load icon quicker firstly */}
 <script is:inline>
@@ -116,6 +130,11 @@ const isHomePage = Astro.url.pathname === '/' || Astro.url.pathname === '';
 
       // Dark Mode
       const darkModeBtn = this.querySelector('#toggleDarkMode') as HTMLElement
+      const themeLabel = this.querySelector('#themeLabel')
+      const labelTheme = (theme = 'system') => {
+        if (themeLabel) themeLabel.textContent = `Change theme, now ${theme}`
+      }
+      labelTheme(darkModeBtn.dataset.theme)
       darkModeBtn.addEventListener('click', () => {
         // Old way: dispatch event
         // const toggleDarkModeEvent = new CustomEvent('theme-change', {
@@ -124,13 +143,41 @@ const isHomePage = Astro.url.pathname === '/' || Astro.url.pathname === '';
         // document.dispatchEvent(toggleDarkModeEvent)
         const newTheme = setTheme(undefined, true)
         darkModeBtn.dataset.theme = newTheme
+        labelTheme(newTheme)
         showToast({ message: `Set theme to ${newTheme}` })
       })
 
       // Menu
-      this.querySelector('#toggleMenu')?.addEventListener('click', () => {
-        this.classList.toggle('expanded')
+      const menuBtn = this.querySelector('#toggleMenu') as HTMLButtonElement
+      const menu = this.querySelector('#headerExpandContent') as HTMLElement
+      const backdrop = document.getElementById('menu-backdrop')
+
+      const setMenu = (open: boolean) => {
+        this.classList.toggle('expanded', open)
+        menuBtn.setAttribute('aria-expanded', String(open))
+        if (backdrop) backdrop.hidden = !open
+      }
+
+      menuBtn.addEventListener('click', (e) => {
+        const open = !this.classList.contains('expanded')
+        setMenu(open)
+        // `detail` is 0 when a key pressed the button. The links come before it in
+        // the page, so Tab alone would walk away from the menu that just opened.
+        if (open && e.detail === 0) menu.querySelector('a')?.focus()
       })
+      backdrop?.addEventListener('click', () => setMenu(false))
+      // So the browser's Back button doesn't return to a page with the menu open
+      menu.addEventListener('click', (e) => {
+        if ((e.target as Element).closest('a')) setMenu(false)
+      })
+      document.addEventListener('keydown', (e) => {
+        if (e.key !== 'Escape' || !this.classList.contains('expanded')) return
+        // Closing hides the links, so hand focus back before it is lost
+        if (this.contains(document.activeElement)) menuBtn.focus()
+        setMenu(false)
+      })
+      // Turning a phone sideways can switch to the full header
+      window.matchMedia('(min-width: 640px)').addEventListener('change', () => setMenu(false))
     }
   }
 
@@ -172,18 +219,32 @@ const isHomePage = Astro.url.pathname === '/' || Astro.url.pathname === '';
     background-color: hsl(var(--muted) / var(--un-bg-opacity));
   }
 
-  /* header menu */
-  @media (max-width: 640px) {
+  /* Where you are: the accent colour, and a rule so it isn't colour alone */
+  #headerExpandContent a[aria-current] {
+    color: hsl(var(--primary));
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 6px;
+  }
+
+  /* header menu. Ends just below UnoCSS's `sm` (640px), where the button goes. */
+  @media (max-width: 639.9px) {
     #headerExpandContent {
       grid-template-rows: 0fr;
+      /* Keeps the closed links away from the keyboard and screen readers */
+      visibility: hidden;
       transition:
         opacity 0.3s,
         padding 0.3s,
         border-color 0.15s,
-        grid-template-rows 0.3s;
+        grid-template-rows 0.3s,
+        visibility 0.3s;
     }
     .expanded #headerExpandContent {
       grid-template-rows: 1fr;
+      visibility: visible;
+      /* At once, so the first link can take focus */
+      transition-duration: 0.3s, 0.3s, 0.15s, 0.3s, 0s;
     }
     .expanded.not-top #headerExpandContent {
       box-shadow:
@@ -208,7 +269,7 @@ const isHomePage = Astro.url.pathname === '/' || Astro.url.pathname === '';
       border-bottom: 1px solid transparent;
     }
     header-component:not(.not-top) #headerExpandContent::after {
-      visibility: visible;
+      visibility: inherit;
       bottom: -1rem;
       opacity: 1;
       background-color: hsl(var(--muted) / var(--un-bg-opacity, 1));

@@ -12,13 +12,15 @@ interface Props {
   back?: string
   /** Reading-progress readout; forwarded to ContentLayout. Off unless asked for. */
   progress?: boolean
+  /** Full page width, for card grids; forwarded to ContentLayout. */
+  wide?: boolean
 }
 
 const { title, headings, ...props } = Astro.props
 ---
 
-<PageLayout meta={{ title }} {...props}>
-  {headings?.length && <TOC headings={headings} slot='sidebar' />}
+<PageLayout meta={{ title }} sidebar={!!headings?.length} {...props}>
+  {!!headings?.length && <TOC headings={headings} slot='sidebar' />}
 
   <Fragment slot='header'>
     <h1 class='text-2xl font-medium sm:mb-2 sm:text-3xl'>{title}</h1>

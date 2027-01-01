@@ -24,8 +24,8 @@ const socialImage = heroImage?.src ?? '/images/social-card.png'
 ---
 
 <PageLayout meta={{ title, description, ogImage: socialImage }}>
-  <Button title='Back' href={back ?? '/'} variant='back' />
-  <main class='mt-6 items-start gap-x-10 md:flex lg:mt-10'>
+  <Button title={back ? 'Back' : 'Home'} href={back ?? '/'} variant='back' />
+  <main class='mt-6 items-start justify-between gap-x-10 md:flex lg:mt-10'>
     {
       !!headings.length && (
         <TOC
@@ -35,7 +35,7 @@ const socialImage = heroImage?.src ?? '/images/social-card.png'
       )
     }
 
-    <article class='min-w-0 grow'>
+    <article class='min-w-0 max-w-[60ch] grow'>
       <div id='content-header' class='animate'>
         <h1 class='text-2xl font-medium sm:mb-2 sm:text-3xl'>
           {title}

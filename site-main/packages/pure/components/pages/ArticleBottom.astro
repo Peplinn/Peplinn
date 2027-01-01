@@ -13,8 +13,8 @@ type Props = {
   collections: MinimalPost[]
   /**
    * Overrides the auto-derived `/<first-segment>` link base. Needed wherever the
-   * real base is more than one segment deep, e.g. `/guides/<guide>/<step>` - the
-   * derived base there would be `/guides`, producing a broken `/guides/<step>`.
+   * real base is more than one segment deep, e.g. `/series/<series>/<part>` - the
+   * derived base there would be `/series`, producing a broken `/series/<part>`.
    */
   basePath?: string
   class?: string

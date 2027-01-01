@@ -20,6 +20,7 @@ import {
   transformerNotationHighlight,
   updateStyle
 } from './src/plugins/shiki-transformers.ts'
+import { longCacheAssets } from './src/plugins/long-cache-assets.ts'
 import config from './src/site.config.ts'
 
 import sanity from '@sanity/astro';
@@ -56,7 +57,8 @@ export default defineConfig({
         dataset: "production",
         useCdn: false, // for static builds
       }),
-    AstroPureIntegration(config)],
+    AstroPureIntegration(config),
+    longCacheAssets()],
 
   prefetch: true,
 

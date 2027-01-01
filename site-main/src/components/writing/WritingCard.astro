@@ -1,7 +1,7 @@
 ---
 import { Button, FormattedDate, Icon } from 'astro-pure/user'
 
-import type { PostKind, WritingCollectionPost } from '../../lib/sanity'
+import { gifStill, type PostKind, type WritingCollectionPost } from '../../lib/sanity'
 import { KINDS, postHref } from '../../lib/sanity-helpers'
 
 /**
@@ -13,8 +13,7 @@ import { KINDS, postHref } from '../../lib/sanity-helpers'
  * images too, and giving articles a double-width span left a stranded empty cell
  * whenever two of them shared a row.
  *
- * Separate from astro-pure's `PostPreview` rather than a rewrite of it, because
- * that component is still used unmodified by the tag pages.
+ * Used by /writing and the tag pages.
  */
 interface Props {
   post: WritingCollectionPost
@@ -28,14 +27,14 @@ interface Props {
  * of them landed in the same row and left a third cell stranded empty.
  *
  * With size gone, weight carries the tier instead, in three steps: an article is
- * filled, thick-edged and railed; a guide is a plain outline; a note has neither
+ * filled, thick-edged and railed; a series is a plain outline; a note has neither
  * border nor fill and sits flat on the page.
  */
 const TIERS = {
   // No border utility: an article's edge is drawn by the two rings in the style
   // block below, so the coloured one can be the outermost thing on the card.
   article: 'shadow-sm bg-muted/60 hover:bg-muted',
-  guide: 'border bg-background hover:bg-muted',
+  series: 'border bg-background hover:bg-muted',
   note: 'hover:bg-muted'
 } as const satisfies Record<PostKind, string>
 
@@ -67,6 +66,7 @@ const { post, eager = false } = Astro.props
 const { data } = post
 const kind = KINDS[data.kind]
 const hero = data.heroImage
+const still = gifStill(hero?.src)
 
 // The hero's extracted colour already drove the hover title; the rail puts it to
 // work at rest too, so every article is tinted a little differently. Posts with
@@ -88,13 +88,17 @@ const cardStyle = hero?.color
     <div class:list={['card-panel', PANEL_SIZE, !hero && 'bg-muted/60']}>
       {
         hero ? (
-          <img
-            src={hero.src}
-            alt={hero.alt || data.title}
-            class='absolute inset-0 size-full object-cover transition-opacity duration-300 group-hover/card:opacity-90'
-            loading={eager ? 'eager' : 'lazy'}
-            decoding='async'
-          />
+          <picture>
+            {still && <source media='(prefers-reduced-motion: reduce)' srcset={still} />}
+            <img
+              src={hero.src}
+              alt={hero.alt || data.title}
+              class='absolute inset-0 size-full object-cover transition-opacity duration-300 group-hover/card:opacity-90'
+              loading={eager ? 'eager' : 'lazy'}
+              fetchpriority={eager ? 'high' : 'auto'}
+              decoding='async'
+            />
+          </picture>
         ) : (
           <span class='absolute inset-0 flex items-center justify-center' aria-hidden='true'>
             <Icon name={kind.icon} class='size-12 text-muted-foreground/45' />

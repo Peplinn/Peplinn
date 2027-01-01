@@ -11,7 +11,7 @@ import portrait from '@/assets/portrait.jpg'
 import config from '@/site-config'
 
 import { buildProjectCards } from '../lib/projects'
-import { getSanityPosts, getSanityProjects } from '../lib/sanity'
+import { getPostList, getSanityProjects } from '../lib/sanity'
 import { CACHE, cacheable } from '../lib/ssr'
 
 export const prerender = false
@@ -32,11 +32,12 @@ const projects = await getSanityProjects()
 const projectCards = buildProjectCards(
   projects.filter((p) => p.data.type === 'visualization' || p.data.featured)
 ).slice(0, 4)
+const moreProjects = buildProjectCards(projects).length > projectCards.length
 
 const RECENT_POSTS = 5
 
-// `getSanityPosts` already sorts newest first.
-const recentPosts = (await getSanityPosts()).slice(0, RECENT_POSTS)
+// `getPostList` already sorts newest first.
+const recentPosts = (await getPostList()).slice(0, RECENT_POSTS)
 ---
 
 <PageLayout meta={{ title: 'Home' }}>
@@ -87,7 +88,12 @@ const recentPosts = (await getSanityPosts()).slice(0, RECENT_POSTS)
 
       <Section title='Recent Projects' class='!flex-col !gap-y-5'>
         <ProjectSection projects={projectCards} />
-        <Button title='All projects' class='w-fit' href='/projects' variant='ahead' />
+        {/* Only when /projects has something this list doesn't */}
+        {
+          moreProjects && (
+            <Button title='All projects' class='w-fit' href='/projects' variant='ahead' />
+          )
+        }
       </Section>
 
       {

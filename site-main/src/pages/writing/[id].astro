@@ -1,8 +1,7 @@
 ---
 import PostLayout from '@/layouts/BlogPost.astro'
 
-import type { WritingCollectionPost } from '../../lib/sanity'
-import { getSanityPosts } from '../../lib/sanity'
+import { getPostList, getSanityPost } from '../../lib/sanity'
 import { extractHeadings, renderMarkdown } from '../../lib/markdown'
 import { CACHE, cacheable } from '../../lib/ssr'
 
@@ -15,8 +14,8 @@ const { id } = Astro.params
 // Pagination used to live at /writing/2 before it moved under /writing/page/2.
 if (id && /^\d+$/.test(id)) return Astro.redirect(`/writing/page/${id}`, 301)
 
-const posts: WritingCollectionPost[] = await getSanityPosts()
-const post = posts.find((p) => p.slug === id)
+// The list is for the previous/next links; only this post's text is needed.
+const [posts, post] = await Promise.all([getPostList(), getSanityPost(id!)])
 
 // A missing post must answer 404, not 302 to a page that answers 200 - search
 // engines and link checkers read the status, not the wording.

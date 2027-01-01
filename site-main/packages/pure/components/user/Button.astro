@@ -17,9 +17,11 @@ const { as: Tag = 'a', class: className, title, href, variant = 'button', ...pro
 
 <Tag
   class={cn(
-    'group inline-flex items-center gap-x-1 rounded-lg bg-muted border px-2 py-1 text-sm text-muted-foreground transition-all hover:bg-primary-foreground no-underline',
+    'group inline-flex items-center gap-x-1 rounded-lg bg-muted border px-2 py-1 text-sm text-muted-foreground transition-all hover:bg-border no-underline',
     !href && 'cursor-default',
     variant === 'pill' && 'rounded-xl',
+    // The way out of a page, not its main action: no box until it is hovered
+    variant === 'back' && '-ms-2 border-transparent bg-transparent hover:bg-muted',
     className
   )}
   href={href}

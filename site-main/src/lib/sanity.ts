@@ -71,7 +71,19 @@ function isGif(source: unknown): boolean {
 
 function sanityImageUrl(source: any, width: number) {
   const url = urlFor(source)
-  return isGif(source) ? url.url() : url.width(width).format('webp').quality(80).url()
+  // `max` never enlarges: a small original comes back at its own size.
+  return isGif(source)
+    ? url.url()
+    : url.width(width).fit('max').format('webp').quality(80).url()
+}
+
+/**
+ * The first frame of a Sanity-hosted GIF, for posters and for readers who ask for
+ * reduced motion. Undefined for anything else. JPEG, because WebP stays animated.
+ */
+export function gifStill(src: string | undefined, width = 900): string | undefined {
+  if (!src?.startsWith('https://cdn.sanity.io/images/') || !isGif(src)) return undefined
+  return `${src.split('?')[0]}?w=${width}&fit=max&fm=jpg&q=75`
 }
 
 export function getHeadingsFromPortableText(blocks: any[]) {
@@ -95,11 +107,11 @@ export function getHeadingsFromPortableText(blocks: any[]) {
 /**
  * What kind of writing a piece is, as the front end sees it.
  *
- * Deliberately one flat discriminator even though the back end models guides as a
+ * Deliberately one flat discriminator even though the back end models series as a
  * separate document type - rendering shouldn't have to care how the CMS stores
  * the distinction.
  */
-export const POST_KINDS = ['article', 'guide', 'note'] as const
+export const POST_KINDS = ['article', 'series', 'note'] as const
 export type PostKind = (typeof POST_KINDS)[number]
 
 export type WritingCollectionPost = {
@@ -202,7 +214,8 @@ function mapHeroImage(source: any, alt: string, width: number) {
   }
 }
 
-const POST_PROJECTION = `
+/** Everything about a post except its text. */
+const POST_LIST_PROJECTION = `
   _id,
   _type,
   publishedAt,
@@ -218,9 +231,10 @@ const POST_PROJECTION = `
     ...,
     asset-> { _id, metadata { dimensions } }
   },
-  "heroVideoUrl": heroVideo.asset->url,
-  content
+  "heroVideoUrl": heroVideo.asset->url
 `
+
+const POST_PROJECTION = `${POST_LIST_PROJECTION}, content`
 
 /**
  * Tags moved from free-text strings to references to `tag` documents. Posts written
@@ -244,7 +258,9 @@ function normalizeTags(post: any): string[] {
  * articles rather than disappearing.
  */
 function postKind(post: any): PostKind {
-  if (post._type === 'guide') return 'guide'
+  // The CMS still stores the name these had before they were called series.
+  // Renaming it there would orphan every document already saved under it.
+  if (post._type === 'guide') return 'series'
   return post.type === 'note' ? 'note' : 'article'
 }
 
@@ -274,15 +290,15 @@ function mapPost(post: any): WritingCollectionPost {
   }
 }
 
-export async function getSanityPosts(): Promise<WritingCollectionPost[]> {
+async function fetchPosts(projection: string): Promise<WritingCollectionPost[]> {
   const draftMode = isDraftMode()
 
   // In draft mode a slug can come back twice - once as `drafts.<id>`, once as the
   // published document. Ordering by `_updatedAt` puts the draft first, and the
   // dedupe below keeps it. Production filters drafts out at the query.
   const query = draftMode
-    ? `*[_type in ["blogPost", "guide"]] | order(_updatedAt desc) { ${POST_PROJECTION} }`
-    : `*[_type in ["blogPost", "guide"] && !(_id in path("drafts.**"))] | order(publishedAt desc) { ${POST_PROJECTION} }`
+    ? `*[_type in ["blogPost", "guide"]] | order(_updatedAt desc) { ${projection} }`
+    : `*[_type in ["blogPost", "guide"] && !(_id in path("drafts.**"))] | order(publishedAt desc) { ${projection} }`
 
   const rawPosts = await getClient().fetch(query)
 
@@ -302,6 +318,31 @@ export async function getSanityPosts(): Promise<WritingCollectionPost[]> {
       (a: WritingCollectionPost, b: WritingCollectionPost) =>
         b.data.publishDate.getTime() - a.data.publishDate.getTime()
     )
+}
+
+/** Every post with its full text. For the feed and the search index only. */
+export function getSanityPosts(): Promise<WritingCollectionPost[]> {
+  return fetchPosts(POST_PROJECTION)
+}
+
+/**
+ * Every post with `body` left empty, for pages that only show titles. Fetching the
+ * text too made each list slower with every post published.
+ */
+export function getPostList(): Promise<WritingCollectionPost[]> {
+  return fetchPosts(POST_LIST_PROJECTION)
+}
+
+/** One article, note or series, with its full text. */
+export async function getSanityPost(slug: string): Promise<WritingCollectionPost | null> {
+  const filter = isDraftMode()
+    ? `_type in ["blogPost", "guide"] && slug.current == $slug`
+    : `_type in ["blogPost", "guide"] && slug.current == $slug && !(_id in path("drafts.**"))`
+  const raw = await getClient().fetch(
+    `*[${filter}] | order(_updatedAt desc) [0] { ${POST_PROJECTION} }`,
+    { slug }
+  )
+  return raw ? mapPost(raw) : null
 }
 
 export async function getSanityProjects(): Promise<ProjectCollectionItem[]> {
@@ -449,7 +490,8 @@ export async function getBooks(): Promise<Book[]> {
     note: b.note,
     link: b.link,
     finishedAt: b.finishedAt ? toValidDate(b.finishedAt) : undefined,
-    coverImage: mapHeroImage(b.coverImage, b.title, 480)
+    // Shown about 150px wide, so this covers a 2x screen
+    coverImage: mapHeroImage(b.coverImage, b.title, 320)
   }))
 }
 
@@ -484,35 +526,35 @@ export async function getTilCount(): Promise<number> {
   return getClient().fetch(`count(${filter})`)
 }
 
-export type GuideStep = {
+export type SeriesPart = {
   slug: string
   title: string
   description: string
   content: string
 }
 
-export type Guide = {
+export type Series = {
   slug: string
   title: string
   description: string
   content: string
   publishDate: Date
   tags: string[]
-  steps: GuideStep[]
+  parts: SeriesPart[]
 }
 
 /**
- * A guide by slug, with its steps already resolved and in order. Not routed
- * through `getSanityPosts()` / `WritingCollectionPost` - a guide isn't a flat
+ * A series by slug, with its parts already resolved and in order. Not routed
+ * through `getSanityPosts()` / `WritingCollectionPost` - a series isn't a flat
  * article, it has children, and this page renders its own template rather than
  * reusing `BlogPost.astro`.
  *
  * `sections[]->` dereferences by the reference's stored id, which is normally
- * the published document. A step that exists only as an unpublished draft (never
+ * the published document. A part that exists only as an unpublished draft (never
  * published, then referenced) can dereference to null in draft mode - a known
  * edge case, not handled here, since there's no content yet that hits it.
  */
-export async function getGuideBySlug(slug: string): Promise<Guide | null> {
+export async function getSeriesBySlug(slug: string): Promise<Series | null> {
   const draftMode = isDraftMode()
   const query = draftMode
     ? `*[_type == "guide" && slug.current == $slug] | order(_updatedAt desc) [0]`
@@ -527,7 +569,7 @@ export async function getGuideBySlug(slug: string): Promise<Guide | null> {
       _updatedAt,
       _createdAt,
       "tagTitles": tags[]->title,
-      "steps": sections[]-> { title, description, content, "slug": slug.current }
+      "parts": sections[]-> { title, description, content, "slug": slug.current }
     }`,
     { slug }
   )
@@ -541,7 +583,7 @@ export async function getGuideBySlug(slug: string): Promise<Guide | null> {
     content: raw.content || '',
     publishDate: toValidDate(raw.publishedAt, raw._updatedAt, raw._createdAt),
     tags: normalizeTags(raw),
-    steps: (raw.steps || []).filter((s: GuideStep | null): s is GuideStep => s !== null)
+    parts: (raw.parts || []).filter((p: SeriesPart | null): p is SeriesPart => p !== null)
   }
 }
 

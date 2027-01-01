@@ -1,6 +1,6 @@
 ---
 import { getSanityTagsWithCount } from '../../lib/sanity-helpers'
-import { getSanityPosts } from '../../lib/sanity'
+import { getPostList } from '../../lib/sanity'
 import { Button } from 'astro-pure/user'
 import { cn } from 'astro-pure/utils'
 import PageLayout from '@/layouts/BaseLayout.astro'
@@ -10,7 +10,7 @@ export const prerender = false
 
 cacheable(Astro.response.headers, CACHE.listing)
 
-const allPosts = await getSanityPosts()
+const allPosts = await getPostList()
 const allTags = getSanityTagsWithCount(allPosts)
 
 const meta = {
@@ -20,10 +20,10 @@ const meta = {
 ---
 
 <PageLayout {meta}>
-  <Button title='Back' href='/writing' variant='back' />
+  <Button title='Writing' href='/writing' variant='back' />
   <main class='mt-6 lg:mt-10'>
     <div id='content-header' class='animate'>
-      <h1 class='mb-6 text-3xl font-medium'>Tags</h1>
+      <h1 class='mb-6 text-2xl font-medium sm:text-3xl'>Tags</h1>
     </div>
 
     <div id='content' class='animate'>

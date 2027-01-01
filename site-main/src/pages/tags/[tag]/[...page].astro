@@ -2,11 +2,12 @@
 import type { Page } from 'astro'
 import type { WritingCollectionPost } from '../../../lib/sanity'
 
-import { Paginator, PostPreview } from 'astro-pure/components/pages'
-import { getSanityPosts } from '../../../lib/sanity'
+import { Paginator } from 'astro-pure/components/pages'
+import { getPostList } from '../../../lib/sanity'
 import { CACHE, cacheable, paginate } from '../../../lib/ssr'
 import { Button } from 'astro-pure/user'
 import PageLayout from '@/layouts/BaseLayout.astro'
+import WritingCard from '@/components/writing/WritingCard.astro'
 import config from '@/site-config'
 
 export const prerender = false
@@ -15,7 +16,7 @@ cacheable(Astro.response.headers, CACHE.listing)
 
 const { tag } = Astro.params
 
-const allPosts = await getSanityPosts()
+const allPosts = await getPostList()
 const allPostsByDate = [...allPosts].sort(
   (a, b) =>
     new Date(b.data.updatedDate ?? b.data.publishDate ?? 0).valueOf() -
@@ -41,13 +42,13 @@ const meta = {
 const paginationProps = {
   ...(page.url.prev && {
     prevUrl: {
-      text: `← Previous Tags`,
+      text: `← Previous Posts`,
       url: page.url.prev
     }
   }),
   ...(page.url.next && {
     nextUrl: {
-      text: `Next Tags →`,
+      text: `Next Posts →`,
       url: page.url.next
     }
   })
@@ -55,18 +56,19 @@ const paginationProps = {
 ---
 
 <PageLayout {meta}>
-  <Button title='Back' href='/writing' variant='back' />
+  <Button title='Tags' href='/tags' variant='back' />
   <main class='mt-6 lg:mt-10'>
     <div id='content-header' class='animate'>
-      <h1 class='mb-6 flex items-end gap-x-2 text-3xl font-medium'>
+      <h1 class='mb-6 flex items-end gap-x-2 text-2xl font-medium sm:text-3xl'>
         Tags:
-        <span class='text-2xl'>#{tag}</span>
+        <span class='text-xl sm:text-2xl'>#{tag}</span>
       </h1>
     </div>
 
     <section id='content' class='animate' aria-label='Writing post list'>
-      <ul class='flex flex-col gap-y-3 text-start'>
-        {page.data.map((post) => <PostPreview as='h2' {post} detailed />)}
+      {/* The same card as /writing, so a post looks the same wherever it is listed */}
+      <ul class='grid grid-cols-1 gap-4 text-start sm:grid-cols-2 lg:grid-cols-3'>
+        {page.data.map((post, i) => <WritingCard {post} eager={i < 3} />)}
       </ul>
       <Paginator {...paginationProps} />
     </section>

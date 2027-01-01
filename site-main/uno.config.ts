@@ -75,7 +75,16 @@ const typographyConfig = {
       'max-width': '100%',
       'margin-inline': 'auto',
       'overflow-x': 'auto',
-      'font-size': '.875em'
+      'font-size': '.875em',
+      // Shadows at an edge with more table beyond it. The first two layers move with
+      // the table and cover them once you reach that end.
+      background: [
+        'linear-gradient(to right, hsl(var(--background)) 30%, transparent) 0 0 / 2.5rem 100% local',
+        'linear-gradient(to left, hsl(var(--background)) 30%, transparent) 100% 0 / 2.5rem 100% local',
+        'linear-gradient(to right, hsl(var(--foreground) / 0.18), transparent) 0 0 / 0.75rem 100% scroll',
+        'linear-gradient(to left, hsl(var(--foreground) / 0.18), transparent) 100% 0 / 0.75rem 100% scroll'
+      ].join(','),
+      'background-repeat': 'no-repeat'
     },
     'table tr': {
       'border-bottom-width': '1px'

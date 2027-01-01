@@ -1,0 +1,60 @@
+---
+import { ArticleBottom } from 'astro-pure/components/pages'
+import { Button, FormattedDate, Icon } from 'astro-pure/user'
+import PageLayout from '@/layouts/BaseLayout.astro'
+
+import { renderMarkdown } from '../../../lib/markdown'
+import { getSeriesBySlug } from '../../../lib/sanity'
+import { KINDS } from '../../../lib/sanity-helpers'
+import { CACHE, cacheable } from '../../../lib/ssr'
+
+export const prerender = false
+
+cacheable(Astro.response.headers, CACHE.post)
+
+const { series: seriesSlug, part: partSlug } = Astro.params
+
+// Parts only exist inside a series - there's no standalone part lookup, so
+// fetching the series is the only query this page needs either way.
+const series = await getSeriesBySlug(seriesSlug!)
+if (!series) return Astro.rewrite('/404')
+
+const part = series.parts.find((s) => s.slug === partSlug)
+if (!part) return Astro.rewrite('/404')
+
+const html = await renderMarkdown(part.content)
+
+const meta = {
+  description: part.description || series.description,
+  title: `${part.title} · ${series.title}`
+}
+
+// `ArticleBottom` derives prev/next from the URL by default, which breaks two
+// levels deep - hence `basePath`. `collections` only needs an id and a title.
+const partCollection = series.parts.map((s) => ({ id: s.slug, data: { title: s.title } }))
+---
+
+<PageLayout {meta}>
+  <Button title={series.title} href={`/series/${seriesSlug}`} variant='back' />
+
+  <main class='mt-6 lg:mt-10'>
+    <div id='content-header' class='animate'>
+      <div class='mb-2 flex items-center gap-x-2 text-sm text-muted-foreground'>
+        <Icon name={KINDS.series.icon} class='size-4' aria-hidden='true' />
+        <span>{series.title}</span>
+        <span aria-hidden='true'>·</span>
+        <FormattedDate date={series.publishDate} />
+      </div>
+      <h1 class='mb-3 text-2xl font-medium sm:text-3xl'>{part.title}</h1>
+    </div>
+
+    <article class='prose prose-pure dark:prose-invert max-w-[60ch]' set:html={html} />
+
+    <ArticleBottom
+      id={partSlug!}
+      collections={partCollection}
+      basePath={`/series/${seriesSlug}`}
+      class='mt-10'
+    />
+  </main>
+</PageLayout>

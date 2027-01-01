@@ -28,6 +28,13 @@ const glowSrc = heroImage?.src.startsWith('https://cdn.sanity.io/images/')
   ? `${heroImage.src.split('?')[0]}?w=${GLOW_WIDTH}&fm=webp&q=60`
   : heroImage?.src
 
+// A still poster for the clip. A GIF here is a second animation downloaded only to
+// be covered by the video, and it was the slowest thing on the page to appear.
+const poster =
+  heroImage && /\.gif(\?|$)/i.test(heroImage.src) && glowSrc !== heroImage.src
+    ? `${heroImage.src.split('?')[0]}?w=900&fit=max&fm=jpg&q=75`
+    : heroImage?.src
+
 const dateTimeOptions: Intl.DateTimeFormatOptions = {
   month: 'short'
 }
@@ -75,6 +82,10 @@ const dateTimeOptions: Intl.DateTimeFormatOptions = {
 {
   (heroImage || heroVideo) && (
     <div class='hero-image relative mt-6'>
+      {/* A poster is fetched at low priority unless asked for early */}
+      {heroVideo && poster && (
+        <link rel='preload' as='image' href={poster} fetchpriority='high' />
+      )}
       {heroVideo ? (
         /* Same lazy clip as body videos (scripts/lazy-video.ts): `preload="none"`
            means the hero image paints first as the poster - and stays the LCP
@@ -84,13 +95,13 @@ const dateTimeOptions: Intl.DateTimeFormatOptions = {
         <video
           data-lazy-video
           src={heroVideo.src}
-          poster={heroImage?.src}
+          poster={poster}
           aria-label={heroImage?.alt || title}
           muted
           loop
           playsinline
           preload='none'
-          class='cover-image relative z-10 h-48 w-full max-w-[65ch] rounded-2xl bg-muted object-cover'
+          class='cover-image relative z-10 h-48 w-full max-w-[65ch] rounded-lg bg-muted object-cover'
         />
       ) : (
         /* Plain <img>, not astro:assets: these are remote Sanity URLs on an
@@ -102,7 +113,7 @@ const dateTimeOptions: Intl.DateTimeFormatOptions = {
           alt={heroImage!.alt || title}
           width={heroImage!.width}
           height={heroImage!.height}
-          class='cover-image relative z-10 h-48 w-full max-w-[65ch] rounded-2xl object-cover'
+          class='cover-image relative z-10 h-48 w-full max-w-[65ch] rounded-lg object-cover'
           fetchpriority='high'
           loading='eager'
           decoding='async'
@@ -128,25 +139,15 @@ const dateTimeOptions: Intl.DateTimeFormatOptions = {
 {/* Dividing line */}
 <hr class='mt-4 w-1/2 border-t max-md:mx-auto sm:mt-6 sm:w-1/3' />
 <script>
-  const viewportHeight = window.innerHeight
-  const threshold1 = viewportHeight / 9
-  const threshold2 = (viewportHeight * 2) / 9
-  const threshold3 = (viewportHeight * 3) / 9
-  const image = document.getElementById('blurImage') as HTMLImageElement
+  // The glow dims in three steps over the first third of a screen, and comes back
+  const image = document.getElementById('blurImage')
 
   if (image) {
-    window.addEventListener('scroll', () => {
-      const scrollDistance = window.scrollY
-      // console.log(scrollDistance, threshold1, threshold2, threshold3)
-
-      if (scrollDistance >= threshold3) {
-        image.style.opacity = '0.15'
-      } else if (scrollDistance >= threshold2) {
-        image.style.opacity = '0.3'
-      } else if (scrollDistance >= threshold1) {
-        image.style.opacity = '0.45'
-      }
-    })
+    const dim = () => {
+      const step = Math.min(3, Math.floor((window.scrollY * 9) / window.innerHeight))
+      image.style.opacity = ['0.6', '0.45', '0.3', '0.15'][Math.max(0, step)]
+    }
+    window.addEventListener('scroll', dim, { passive: true })
   }
 </script>
 
@@ -154,5 +155,11 @@ const dateTimeOptions: Intl.DateTimeFormatOptions = {
   #blurImage {
     --un-blur: blur(24px);
     filter: var(--un-blur);
+  }
+  /* The glow of a GIF is itself animated */
+  @media (prefers-reduced-motion: reduce) {
+    #blurImage {
+      display: none;
+    }
   }
 </style>

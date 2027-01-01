@@ -1,8 +1,7 @@
 ---
 import PostLayout from '@/layouts/BlogPost.astro'
 
-import type { WritingCollectionPost } from '../../lib/sanity'
-import { getSanityPosts } from '../../lib/sanity'
+import { getPostList, getSanityPost } from '../../lib/sanity'
 import { extractHeadings, renderMarkdown } from '../../lib/markdown'
 import { noStore } from '../../lib/ssr'
 
@@ -12,8 +11,8 @@ noStore(Astro.response.headers)
 
 const { id } = Astro.params
 
-const posts: WritingCollectionPost[] = await getSanityPosts()
-const post = posts.find((p) => p.slug === id)
+// The list is for the previous/next links; only this post's text is needed.
+const [posts, post] = await Promise.all([getPostList(), getSanityPost(id!)])
 
 if (!post) return Astro.redirect('/404')
 

@@ -58,9 +58,6 @@ export const theme: ThemeUserConfig = {
 
   /** Configure the footer of your site. */
   footer: {
-    // Year format
-    year: `© ${new Date().getFullYear()}`,
-
     links: [
       {
         title: 'Privacy',
