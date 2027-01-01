@@ -1,4 +1,4 @@
-import type { CardListData, Config, IntegrationUserConfig, ThemeUserConfig } from 'astro-pure/types'
+import type { Config, IntegrationUserConfig, ThemeUserConfig } from 'astro-pure/types'
 
 export const theme: ThemeUserConfig = {
   // === Basic configuration ===
@@ -7,7 +7,8 @@ export const theme: ThemeUserConfig = {
   /** Will be used in index page & copyright declaration */
   author: 'Ebube Oluoma',
   /** Description metadata for your website. Can be used in page metadata. */
-  description: 'Welcome friend!',
+  description:
+    'I use data to solve problems. My work spans statistical modelling, machine learning, and software development.',
   /** The default favicon for your site which should be a path to an image in the `public/` directory. */
   favicon: '/favicon/favicon.ico',
   /** Specify the default language for this site. */
@@ -61,10 +62,9 @@ export const theme: ThemeUserConfig = {
     year: `© ${new Date().getFullYear()}`,
 
     links: [
-      // Privacy Policy link
       {
-        title: 'Site Policy',
-        link: '/terms/list',
+        title: 'Privacy',
+        link: '/privacy',
         pos: 2 // position set to 2 will be appended to copyright line
       }
     ],
@@ -165,28 +165,6 @@ export const integ: IntegrationUserConfig = {
       imageUploader: false
     }
   }
-}
-
-export const terms: CardListData = {
-  title: 'Terms content',
-  list: [
-    {
-      title: 'Privacy Policy',
-      link: '/terms/privacy-policy'
-    },
-    {
-      title: 'Terms and Conditions',
-      link: '/terms/terms-and-conditions'
-    },
-    {
-      title: 'Copyright',
-      link: '/terms/copyright'
-    },
-    {
-      title: 'Disclaimer',
-      link: '/terms/disclaimer'
-    }
-  ]
 }
 
 const config = { ...theme, integ } as Config

@@ -1,0 +1,11 @@
+---
+import { Icons } from '../../libs/icons'
+---
+
+{/* The toast's icon, rendered on the server: importing `Icons` into the toast
+    script shipped the whole icon library (~49KB) to every page for one glyph.
+    Keep this in <body>. In <head>, Astro wrote a Markdown page's stylesheet links
+    inside this <template>, where browsers ignore them. */}
+<template id='toast-info-icon'>
+  <svg width='22' height='22' viewBox='0 0 24 24' fill='currentColor' set:html={Icons.info} />
+</template>

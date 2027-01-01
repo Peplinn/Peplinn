@@ -263,6 +263,41 @@ export async function renderMarkdown(markdown: string, { hasHero = false } = {})
   return addHeadingAnchors(lazyLoadRawImages(html))
 }
 
+/**
+ * The same markdown for feed readers, which run no scripts and load none of our
+ * CSS: plain code blocks, MathML instead of KaTeX's styled spans, clips with their
+ * own controls, no icons, and absolute URLs.
+ */
+export async function renderFeedMarkdown(markdown: string, site: URL) {
+  const instance = new Marked()
+  instance.use({
+    renderer: {
+      image(token: Tokens.Image) {
+        const href = token.href ?? ''
+        const alt = escapeAttr(token.text ?? '')
+        if (VIDEO_RE.test(href)) {
+          const src = escapeAttr(href.replace(VIDEO_DIMS_RE, ''))
+          return `<video src="${src}" controls loop playsinline preload="metadata"></video>`
+        }
+        const sanity = SANITY_IMAGE_RE.exec(href)
+        const resizable = sanity && sanity[3].toLowerCase() !== 'gif'
+        const src = resizable
+          ? urlFor(href).width(1280).format('webp').quality(80).fit('max').url()
+          : href
+        return `<img src="${escapeAttr(src)}" alt="${alt}" />`
+      }
+    }
+  })
+  instance.use(markedKatex({ throwOnError: false, output: 'mathml' }))
+  instance.use(markedCallouts())
+  instance.use(markedFootnote())
+
+  const html = await instance.parse(markdown || '')
+  return html
+    .replace(/<svg[\s\S]*?<\/svg>/g, '')
+    .replace(/(\s(?:href|src)=")\/(?!\/)/g, `$1${site.origin}/`)
+}
+
 /** Headings for the sidebar TOC, slugged to match `gfmHeadingId`'s anchors. */
 export async function extractHeadings(markdown: string) {
   const instance = await createMarked()

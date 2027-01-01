@@ -19,6 +19,7 @@ if (!socialLinks.some(({ platform }) => platform === 'rss')) {
 }
 
 const footerLink1 = footerConf.links?.filter(({ pos }) => pos === 1) || []
+const footerLink2 = footerConf.links?.filter(({ pos }) => pos === 2) || []
 ---
 
 <footer class='mx-auto mb-5 mt-16 w-full'>
@@ -58,6 +59,16 @@ const footerLink1 = footerConf.links?.filter(({ pos }) => pos === 1) || []
             </a>
             </>
             )}
+          {
+            footerLink2.map(({ title, link, style }) => (
+              <>
+                {' | '}
+                <a href={link} class={style}>
+                  {title}
+                </a>
+              </>
+            ))
+          }
         </div>
       </div>
 

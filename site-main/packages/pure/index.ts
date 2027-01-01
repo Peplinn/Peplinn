@@ -34,7 +34,20 @@ export default function AstroPureIntegration(opts: UserInputConfig): AstroIntegr
         // config or by a plugin.
         const allIntegrations = [...config.integrations, ...integrations]
         if (!allIntegrations.find(({ name }) => name === '@astrojs/sitemap')) {
-          integrations.push(sitemap())
+          // Only fixed pages can be listed at build time. Posts, guides, newsletter
+          // issues and tags come from the CMS, so an on-demand route lists those.
+          const unlisted = ['/debug/', '/preview/', '/newsletter/confirm', '/visualizations']
+          integrations.push(
+            sitemap({
+              filter: (page) => {
+                const { pathname } = new URL(page)
+                return !unlisted.some((prefix) => pathname.startsWith(prefix))
+              },
+              customSitemaps: config.site
+                ? [new URL('sitemap-content.xml', config.site).href]
+                : undefined
+            })
+          )
         }
         if (!allIntegrations.find(({ name }) => name === '@astrojs/mdx')) {
           integrations.push(mdx({ optimize: true }))

@@ -38,7 +38,8 @@ const { heading, body } = COPY[outcome]
 const meta = { description: heading, title: heading, noindex: true }
 ---
 
-<PageLayout {meta}>
+{/* The link holds the reader's email address, so keep it out of analytics. */}
+<PageLayout {meta} analytics={false}>
   <Button title='Newsletter' href='/newsletter' variant='back' />
 
   <main class='mt-6 lg:mt-10'>
