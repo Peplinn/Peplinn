@@ -37,6 +37,8 @@ export default defineConfig({
   adapter: vercel(),
 
   redirects: {
+    '/projects': '/creations',
+    '/projects/visualizations': '/creations/visualizations',
     '/terms/list': '/privacy',
     '/terms/privacy-policy': '/privacy'
   },

@@ -48,7 +48,7 @@ export const theme: ThemeUserConfig = {
   /** Configure the header of your site. */
   header: {
     menu: [
-      { title: 'Projects', link: '/projects' },
+      { title: 'Creations', link: '/creations' },
       { title: 'Writing', link: '/writing' },
       { title: 'Newsletter', link: '/newsletter' },
       // { title: 'Visualizations', link: '/visualizations' },

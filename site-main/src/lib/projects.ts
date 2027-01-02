@@ -1,7 +1,8 @@
-import type { ProjectCollectionItem } from './sanity'
+import { ART_DESCRIPTION, ART_HREF, ART_TITLE } from './art'
+import { drawingCrop, type ArtDay, type ProjectCollectionItem } from './sanity'
 
 /** Where the grouped Visualizations card and its listing live. */
-export const VISUALIZATIONS_HREF = '/projects/visualizations'
+export const VISUALIZATIONS_HREF = '/creations/visualizations'
 
 export const VISUALIZATIONS_TITLE = 'Visualizations'
 
@@ -84,16 +85,30 @@ export function toVisualizationsCard(visualizations: ProjectCollectionItem[]): P
   }
 }
 
+/** The one card for every drawing, wearing the newest one. */
+function toArtCard(latest: ArtDay): ProjectCardProps {
+  return {
+    name: ART_TITLE,
+    description: ART_DESCRIPTION,
+    href: ART_HREF,
+    image: { src: drawingCrop(latest.drawings[0], 400, 300), alt: '', width: 400, height: 300 }
+  }
+}
+
 /**
  * Splits projects into the cards shown on an index: the grouped Visualizations
- * card first (omitted when there are none), then every non-visualization project.
+ * card first, then Art (each omitted when empty), then every other project.
  */
-export function buildProjectCards(projects: ProjectCollectionItem[]): ProjectCardProps[] {
+export function buildProjectCards(
+  projects: ProjectCollectionItem[],
+  latestArt?: ArtDay
+): ProjectCardProps[] {
   const visualizations = projects.filter(isVisualization)
   const programs = projects.filter((project) => !isVisualization(project))
 
   return [
     ...(visualizations.length > 0 ? [toVisualizationsCard(visualizations)] : []),
+    ...(latestArt ? [toArtCard(latestArt)] : []),
     ...programs.map(toProjectCard)
   ]
 }

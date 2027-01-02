@@ -2,7 +2,8 @@ import {blogPost} from './blogPost'
 import {guide} from './guide'
 import {guidePost} from './guidePost'
 import {newsletterIssue} from './newsletterIssue'
-import {project} from './project'
+import {creation} from './creation'
+import {artDay} from './artDay'
 import {aboutPage} from './aboutPage'
 import {nowPage} from './nowPage'
 import {book} from './book'
@@ -14,7 +15,8 @@ export const schemaTypes = [
   guide,
   guidePost,
   newsletterIssue,
-  project,
+  creation,
+  artDay,
   aboutPage,
   nowPage,
   book,

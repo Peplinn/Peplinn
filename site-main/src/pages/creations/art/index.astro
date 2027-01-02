@@ -1,0 +1,22 @@
+---
+import PageLayout from '@/layouts/CommonPage.astro'
+import ArtGrid from '@/components/art/ArtGrid.astro'
+import ArtViewer from '@/components/art/ArtViewer.astro'
+
+import { ART_TITLE } from '../../../lib/art'
+import { getArtDays } from '../../../lib/sanity'
+import { CACHE, cacheable } from '../../../lib/ssr'
+
+export const prerender = false
+
+cacheable(Astro.response.headers, CACHE.listing)
+
+const days = await getArtDays()
+
+if (days.length === 0) return Astro.redirect('/creations')
+---
+
+<PageLayout title={ART_TITLE} back='/creations' wide>
+  <ArtGrid days={days} />
+  <ArtViewer days={days} />
+</PageLayout>

@@ -1,6 +1,7 @@
 import type { APIRoute } from 'astro'
 
-import { getSeriesBySlug, getNewsletterIssues, getPostList } from '../lib/sanity'
+import { ART_HREF } from '../lib/art'
+import { getArtDays, getNewsletterIssues, getPostList, getSeriesBySlug } from '../lib/sanity'
 import { getSanityTags, postHref } from '../lib/sanity-helpers'
 import { CACHE, cacheable } from '../lib/ssr'
 
@@ -16,12 +17,18 @@ const escapeXml = (value: string) =>
 
 export const GET: APIRoute = async ({ site }) => {
   const siteUrl = site ?? new URL(import.meta.env.SITE)
-  const [posts, issues] = await Promise.all([getPostList(), getNewsletterIssues()])
+  const [posts, issues, art] = await Promise.all([
+    getPostList(),
+    getNewsletterIssues(),
+    getArtDays(1)
+  ])
   const allSeries = await Promise.all(
     posts.filter((post) => post.data.kind === 'series').map((post) => getSeriesBySlug(post.slug))
   )
 
   const paths = [
+    // A fixed address, but it only exists once there is a drawing on it
+    ...(art.length ? [ART_HREF] : []),
     ...posts.map(postHref),
     ...allSeries.flatMap((series) =>
       series ? series.parts.map((part) => `/series/${series.slug}/${part.slug}`) : []

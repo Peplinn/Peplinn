@@ -29,7 +29,7 @@ const {
 } = Astro.props
 
 // Names where the button goes, as the other pages do
-const backTitle = { '/': 'Home', '/writing': 'Writing', '/projects': 'Projects' }[back] ?? 'Back'
+const backTitle = { '/': 'Home', '/writing': 'Writing', '/creations': 'Creations' }[back] ?? 'Back'
 
 // About 75 characters a line. (`ch` is the width of a zero, wider than most letters.)
 const textWidth = !wide && 'max-w-[60ch]'

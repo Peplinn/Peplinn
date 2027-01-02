@@ -19,7 +19,7 @@ cacheable(Astro.response.headers, CACHE.stable)
 const projects = await getSanityProjects()
 const visualizations = projects.filter(isVisualization)
 
-if (visualizations.length === 0) return Astro.redirect('/projects')
+if (visualizations.length === 0) return Astro.redirect('/creations')
 
 const cards = visualizations.map(toVisualizationCard)
 
@@ -34,7 +34,7 @@ function repoRoot(url?: string) {
 const repoUrl = repoRoot(visualizations.find((p) => p.data.github)?.data.github)
 ---
 
-<PageLayout title='Visualizations' back='/projects' wide>
+<PageLayout title='Visualizations' back='/creations' wide>
   <p>{VISUALIZATIONS_DESCRIPTION}</p>
 
   {

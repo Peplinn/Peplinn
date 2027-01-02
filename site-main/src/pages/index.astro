@@ -11,7 +11,7 @@ import portrait from '@/assets/portrait.jpg'
 import config from '@/site-config'
 
 import { buildProjectCards } from '../lib/projects'
-import { getPostList, getSanityProjects } from '../lib/sanity'
+import { getArtDays, getPostList, getSanityProjects } from '../lib/sanity'
 import { CACHE, cacheable } from '../lib/ssr'
 
 export const prerender = false
@@ -26,13 +26,14 @@ const SOCIAL_LABELS: Record<string, string> = {
 
 const social = config.footer.social || {}
 
-const projects = await getSanityProjects()
+const [projects, [latestArt]] = await Promise.all([getSanityProjects(), getArtDays(1)])
 
-// Same grouping as /projects: one Visualizations card, then featured programs.
+// Same grouping as /creations: one Visualizations card, one for Art, then featured programs.
 const projectCards = buildProjectCards(
-  projects.filter((p) => p.data.type === 'visualization' || p.data.featured)
+  projects.filter((p) => p.data.type === 'visualization' || p.data.featured),
+  latestArt
 ).slice(0, 4)
-const moreProjects = buildProjectCards(projects).length > projectCards.length
+const moreProjects = buildProjectCards(projects, latestArt).length > projectCards.length
 
 const RECENT_POSTS = 5
 
@@ -86,12 +87,12 @@ const recentPosts = (await getPostList()).slice(0, RECENT_POSTS)
         </div>
       </div>
 
-      <Section title='Recent Projects' class='!flex-col !gap-y-5'>
+      <Section title='Recent Creations' class='!flex-col !gap-y-5'>
         <ProjectSection projects={projectCards} />
-        {/* Only when /projects has something this list doesn't */}
+        {/* Only when /creations has something this list doesn't */}
         {
           moreProjects && (
-            <Button title='All projects' class='w-fit' href='/projects' variant='ahead' />
+            <Button title='All creations' class='w-fit' href='/creations' variant='ahead' />
           )
         }
       </Section>

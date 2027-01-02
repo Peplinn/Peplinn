@@ -4,21 +4,21 @@ import PageLayout from '@/layouts/CommonPage.astro'
 import ProjectSection from '@/components/projects/ProjectSection.astro'
 
 import { buildProjectCards } from '../../lib/projects'
-import { getSanityProjects } from '../../lib/sanity'
+import { getArtDays, getSanityProjects } from '../../lib/sanity'
 import { CACHE, cacheable } from '../../lib/ssr'
 
 export const prerender = false
 
 cacheable(Astro.response.headers, CACHE.stable)
 
-const projects = await getSanityProjects()
+const [projects, [latestArt]] = await Promise.all([getSanityProjects(), getArtDays(1)])
 
-// Visualizations collapse into a single card that opens /projects/visualizations;
-// every other project keeps a card of its own.
-const cards = buildProjectCards(projects)
+// Visualizations collapse into a single card that opens /creations/visualizations;
+// drawings do the same with /creations/art; every other project keeps a card of its own.
+const cards = buildProjectCards(projects, latestArt)
 ---
 
-<PageLayout title='Projects' wide>
+<PageLayout title='Creations' wide>
   <ProjectSection projects={cards} />
 
   <p>

@@ -1,7 +1,14 @@
 import type { APIRoute } from 'astro'
 
+import { ART_DESCRIPTION, ART_HREF, ART_TITLE } from '../lib/art'
 import { isVisualization, VISUALIZATIONS_HREF } from '../lib/projects'
-import { getNewsletterIssues, getSanityPosts, getSanityProjects, getTils } from '../lib/sanity'
+import {
+  getArtDays,
+  getNewsletterIssues,
+  getSanityPosts,
+  getSanityProjects,
+  getTils
+} from '../lib/sanity'
 import { KINDS, postHref } from '../lib/sanity-helpers'
 import { CACHE, cacheable } from '../lib/ssr'
 
@@ -53,11 +60,12 @@ function toPlainText(markdown: string): string {
 }
 
 export const GET: APIRoute = async () => {
-  const [posts, projects, tils, issues] = await Promise.all([
+  const [posts, projects, tils, issues, artDays] = await Promise.all([
     getSanityPosts(),
     getSanityProjects(),
     getTils(),
-    getNewsletterIssues()
+    getNewsletterIssues(),
+    getArtDays()
   ])
 
   const entries: SearchEntry[] = [
@@ -74,8 +82,8 @@ export const GET: APIRoute = async () => {
     ...projects.map((project) => ({
       id: `project:${project.slug}`,
       title: project.data.title,
-      url: isVisualization(project) ? VISUALIZATIONS_HREF : '/projects',
-      kind: isVisualization(project) ? 'Visualization' : 'Project',
+      url: isVisualization(project) ? VISUALIZATIONS_HREF : '/creations',
+      kind: isVisualization(project) ? 'Visualization' : 'Creation',
       description: project.data.description,
       tags: [],
       body: toPlainText(
@@ -84,6 +92,19 @@ export const GET: APIRoute = async () => {
           .join('\n\n')
       )
     })),
+    ...(artDays.length
+      ? [
+          {
+            id: 'art',
+            title: ART_TITLE,
+            url: ART_HREF,
+            kind: 'Creation',
+            description: ART_DESCRIPTION,
+            tags: [],
+            body: artDays.map((day) => [...day.medium, day.note].join(' ')).join(' ')
+          }
+        ]
+      : []),
     ...tils.map((til) => ({
       id: `til:${til.slug}`,
       title: til.title,

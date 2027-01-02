@@ -1,8 +1,9 @@
 import { defineType, defineField } from 'sanity'
 
-export const project = defineType({
+export const creation = defineType({
+  // Stays 'project': Sanity saves every existing entry under this name.
   name: 'project',
-  title: 'Project',
+  title: 'Creation',
   type: 'document',
   fields: [
     defineField({
@@ -25,7 +26,7 @@ export const project = defineType({
 
     defineField({
       name: 'type',
-      title: 'Project type',
+      title: 'Creation type',
       type: 'string',
       description:
         'Visualizations are grouped behind a single card on the site; programs get their own card.',

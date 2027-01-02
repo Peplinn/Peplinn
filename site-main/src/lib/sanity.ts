@@ -400,6 +400,109 @@ export async function getSanityProjects(): Promise<ProjectCollectionItem[]> {
   })
 }
 
+export type ArtDrawing = {
+  /** The Sanity image, with the crop and focus point chosen in the Studio. */
+  source: any
+  alt: string
+  /** Width over height, after any crop made in the Studio. */
+  ratio: number
+  /** Widest it can be shown without enlarging it. */
+  width: number
+  isGif: boolean
+  timelapse?: string
+}
+
+export type ArtDay = {
+  /** Calendar day, `YYYY-MM-DD`. */
+  date: string
+  medium: string[]
+  note: string
+  drawings: ArtDrawing[]
+}
+
+/** Every day with at least one drawing, newest first. */
+export async function getArtDays(limit?: number): Promise<ArtDay[]> {
+  const drafts = isDraftMode()
+  const raw: any[] = await getClient().fetch(`
+    *[_type == "artDay" && defined(date) && count(drawings[defined(asset)]) > 0${
+      drafts ? '' : ' && !(_id in path("drafts.**"))'
+    }] | order(date desc, _createdAt asc)${limit ? ` [0...${limit}]` : ''} {
+      _id, date, medium, note,
+      "drawings": drawings[defined(asset)] {
+        ...,
+        asset-> { _id, metadata { dimensions } },
+        "timelapseUrl": timelapse.asset->url
+      }
+    }`)
+
+  // Where drafts are visible, an edited entry comes back twice. Keep the draft.
+  const draftIds = new Set(raw.map((entry) => entry._id).filter((id) => id.startsWith('drafts.')))
+  const entries = raw.filter((entry) => !draftIds.has(`drafts.${entry._id}`))
+
+  // Two entries for one date are one day: the second was added later that day.
+  const days = new Map<string, ArtDay>()
+  for (const entry of entries) {
+    const drawings = (entry.drawings ?? []).flatMap((source: any) => mapDrawing(source) ?? [])
+    if (!drawings.length) continue
+
+    const day = days.get(entry.date)
+    if (!day) {
+      days.set(entry.date, {
+        date: entry.date,
+        medium: entry.medium ?? [],
+        note: entry.note?.trim() ?? '',
+        drawings
+      })
+      continue
+    }
+    day.drawings.push(...drawings)
+    day.medium = [...new Set([...day.medium, ...(entry.medium ?? [])])]
+    day.note = [day.note, entry.note?.trim()].filter(Boolean).join('\n')
+  }
+  return [...days.values()]
+}
+
+function mapDrawing(source: any): ArtDrawing | undefined {
+  const size = source.asset?.metadata?.dimensions
+  // Its file was removed from Sanity. One lost picture shouldn't cost the page.
+  if (!size) return undefined
+
+  const { left = 0, right = 0, top = 0, bottom = 0 } = source.crop ?? {}
+  const width = size.width * (1 - left - right)
+  return {
+    source,
+    alt: source.alt?.trim() ?? '',
+    ratio: width / (size.height * (1 - top - bottom)),
+    width: Math.round(width),
+    isGif: isGif(source),
+    timelapse: source.timelapseUrl
+  }
+}
+
+/**
+ * A drawing cut to an exact size around its focus point. A GIF comes back as its
+ * first frame (JPEG, because WebP would stay animated) unless `moving` is set.
+ */
+export function drawingCrop(drawing: ArtDrawing, width: number, height: number, moving = false) {
+  return urlFor(drawing.source)
+    .width(width)
+    .height(height)
+    .fit('crop')
+    .format(drawing.isGif && !moving ? 'jpg' : 'webp')
+    .quality(82)
+    .url()
+}
+
+/** A whole drawing, no larger than `width`. */
+export function drawingWhole(drawing: ArtDrawing, width: number, moving = false) {
+  return urlFor(drawing.source)
+    .width(width)
+    .fit('max')
+    .format(drawing.isGif && !moving ? 'jpg' : 'webp')
+    .quality(86)
+    .url()
+}
+
 export type AboutPage = {
   heading: string
   body: string

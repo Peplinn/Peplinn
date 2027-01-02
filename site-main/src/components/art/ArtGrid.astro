@@ -1,0 +1,296 @@
+---
+import { formatDay, layOutTiles } from '../../lib/art'
+import { drawingCrop, drawingWhole, type ArtDay, type ArtDrawing } from '../../lib/sanity'
+
+interface Props {
+  days: ArtDay[]
+}
+
+const { days } = Astro.props
+
+/** The first rows are on screen at once, so they don't wait to be scrolled to. */
+const EAGER = 12
+
+const tiles = layOutTiles(days).map(({ day, wide }, i) => {
+  const lead = day.drawings[0]
+  const count = day.drawings.length
+  const crop = (height: number, moving = false) =>
+    drawingCrop(lead, Math.round(height * (wide ? 1.56 : 0.75)), height, moving)
+
+  return {
+    wide,
+    count,
+    lead,
+    index: days.indexOf(day),
+    eager: i < EAGER,
+    // Sheets showing behind the tile: one for two drawings, two for more.
+    sheets: Math.min(count - 1, 2),
+    src: crop(440),
+    srcset: `${crop(300)} ${wide ? 468 : 225}w, ${crop(440)} ${wide ? 686 : 330}w`,
+    sizes: wide ? '(min-width: 690px) 300px, 62vw' : '(min-width: 690px) 145px, 30vw',
+    moving: lead.timelapse ?? (lead.isGif ? crop(440, true) : undefined),
+    date: day.date,
+    label: [
+      formatDay(day.date, 'long'),
+      count > 1 && `${count} drawings`,
+      lead.alt
+    ]
+      .filter(Boolean)
+      .join(', ')
+  }
+})
+
+/** Keeps a timelapse on the same spot as the cropped still it covers. */
+function focus({ source }: ArtDrawing) {
+  const { x = 0.5, y = 0.5 } = source.hotspot ?? {}
+  return `${Math.round(x * 100)}% ${Math.round(y * 100)}%`
+}
+---
+
+<div class='art not-prose'>
+  <ul class='art-grid'>
+    {
+      tiles.map((tile) => (
+        <li class:list={['art-day', tile.wide && 'is-wide', tile.sheets && `sheets-${tile.sheets}`]}>
+          {/* A link, so the drawing can still be reached if the script fails. */}
+          <a
+            class='art-tile'
+            href={drawingWhole(tile.lead, 1600, true)}
+            aria-label={tile.label}
+            data-art-day={tile.index}
+          >
+            <span class='art-picture'>
+              <img
+                src={tile.src}
+                srcset={tile.srcset}
+                sizes={tile.sizes}
+                alt=''
+                loading={tile.eager ? 'eager' : 'lazy'}
+                decoding='async'
+                data-moving={tile.moving}
+                data-video={tile.lead.timelapse ? '' : undefined}
+                data-focus={tile.lead.timelapse ? focus(tile.lead) : undefined}
+              />
+              <span class='art-caption'>
+                <time datetime={tile.date}>{formatDay(tile.date, 'short')}</time>
+                {tile.count > 1 && <span>{tile.count} drawings</span>}
+              </span>
+            </span>
+          </a>
+        </li>
+      ))
+    }
+  </ul>
+</div>
+
+<style>
+  /* The look was chosen by trying values on a working sketch. These are the ones to turn. */
+  .art {
+    --gap: 11px;
+    --border: 0.03; /* of a tile's width */
+    --corner: 10px;
+    --sheet: 5px; /* how far each sheet of a stack shows */
+    container-type: inline-size;
+  }
+
+  .art-grid {
+    --columns: 3;
+    --tile: calc((100cqi - (var(--columns) - 1) * var(--gap)) / var(--columns));
+    display: grid;
+    grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+    grid-auto-rows: calc(var(--tile) * 4 / 3);
+    gap: var(--gap);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  /* Only ever a multiple of three: `layOutTiles` counts on it. */
+  @container (min-width: 620px) {
+    .art-grid {
+      --columns: 6;
+    }
+  }
+
+  .art-day {
+    --paper: #fff;
+    --edge: hsl(240 5.9% 88%);
+    /* Each sheet further back is darker. White ones all but vanished into the page. */
+    --sheet-1: hsl(240 5% 91%);
+    --sheet-2: hsl(240 5% 82%);
+    --sheet-edge: hsl(240 5% 76%);
+    --behind: 0px;
+    position: relative;
+    content-visibility: auto;
+    contain-intrinsic-size: auto 190px;
+    border-radius: var(--corner);
+  }
+  .art-day.is-wide {
+    grid-column: span 2;
+  }
+  /* White glares on a dark page. */
+  :global(.dark) .art-day {
+    --paper: hsl(40 8% 84%);
+    --edge: transparent;
+    --sheet-edge: transparent;
+    --sheet-1: hsl(40 5% 58%);
+    --sheet-2: hsl(40 4% 38%);
+  }
+
+  /* A day with several drawings is a stack. It keeps to the size of a single tile,
+     so the rows stay level: the top sheet gives up the room the others need. */
+  .sheets-1 {
+    --behind: var(--sheet);
+  }
+  .sheets-2 {
+    --behind: calc(var(--sheet) * 2);
+  }
+  .sheets-1::before,
+  .sheets-2::before,
+  .sheets-2::after {
+    content: '';
+    position: absolute;
+    border-radius: var(--corner);
+    box-shadow: inset 0 0 0 1px var(--sheet-edge);
+  }
+  .sheets-1::before,
+  .sheets-2::after {
+    inset: var(--sheet);
+    background: var(--sheet-1);
+  }
+  .sheets-1::before {
+    inset: var(--sheet) 0 0 var(--sheet);
+  }
+  .sheets-2::before {
+    inset: calc(var(--sheet) * 2) 0 0 calc(var(--sheet) * 2);
+    background: var(--sheet-2);
+  }
+
+  .art-tile {
+    position: absolute;
+    z-index: 1;
+    inset: 0 var(--behind) var(--behind) 0;
+    display: block;
+    padding: calc(var(--tile) * var(--border));
+    border-radius: var(--corner);
+    background: var(--paper);
+    box-shadow: inset 0 0 0 1px var(--edge);
+  }
+  .art-tile:focus-visible {
+    outline: none;
+  }
+  /* On the item, because `content-visibility` clips anything drawn outside it. */
+  .art-day:has(.art-tile:focus-visible) {
+    outline: 2px solid hsl(var(--primary));
+    outline-offset: 2px;
+  }
+
+  .art-picture {
+    position: relative;
+    display: block;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    border-radius: calc(var(--corner) * 0.6);
+  }
+  .art-picture img,
+  .art-picture :global(.art-moving) {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    object-fit: cover;
+  }
+
+  .art-caption {
+    position: absolute;
+    z-index: 1;
+    inset: auto 0 0;
+    display: flex;
+    flex-direction: column;
+    padding: 1.6rem 0.45rem 0.4rem;
+    color: #fff;
+    font-size: 0.74rem;
+    font-weight: 500;
+    line-height: 1.3;
+    opacity: 0;
+    transition: opacity 250ms ease;
+    background-image: linear-gradient(
+      to top,
+      rgb(0 0 0 / 0.88) 0%,
+      rgb(0 0 0 / 0.72) 55%,
+      transparent 100%
+    );
+  }
+  .art-caption span {
+    font-weight: 400;
+    color: rgb(255 255 255 / 0.85);
+  }
+  @media (hover: hover) {
+    .art-tile:hover .art-caption {
+      opacity: 1;
+    }
+  }
+  .art-tile:focus-visible .art-caption {
+    opacity: 1;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .art-caption {
+      transition: none;
+    }
+  }
+</style>
+
+<script>
+  // Animated drawings hold still until they are pointed at, or reached by keyboard.
+  // Nothing moving is downloaded before that.
+  const calm = window.matchMedia('(prefers-reduced-motion: reduce)')
+  /** Long enough that sweeping across the grid doesn't start every clip on the way. */
+  const DELAY = 120
+
+  let timer = 0
+  let moving: HTMLElement | undefined
+
+  function stop() {
+    window.clearTimeout(timer)
+    moving?.remove()
+    moving = undefined
+  }
+
+  function start(tile: HTMLElement) {
+    stop()
+    const still = tile.querySelector<HTMLImageElement>('img[data-moving]')
+    if (!still || calm.matches) return
+
+    timer = window.setTimeout(() => {
+      if (still.dataset.video === undefined) {
+        const image = new Image()
+        image.alt = ''
+        image.src = still.dataset.moving!
+        moving = image
+      } else {
+        const video = document.createElement('video')
+        video.muted = video.loop = video.playsInline = true
+        video.style.objectPosition = still.dataset.focus ?? ''
+        video.src = still.dataset.moving!
+        video.play().catch(() => {})
+        moving = video
+      }
+      moving.className = 'art-moving'
+      still.after(moving)
+    }, DELAY)
+  }
+
+  document.querySelectorAll<HTMLElement>('.art-tile').forEach((tile) => {
+    tile.addEventListener('pointerenter', (event) => {
+      if (event.pointerType === 'mouse') start(tile)
+    })
+    tile.addEventListener('pointerleave', stop)
+    tile.addEventListener('focus', () => {
+      if (tile.matches(':focus-visible')) start(tile)
+    })
+    tile.addEventListener('blur', stop)
+    tile.addEventListener('click', stop)
+  })
+</script>

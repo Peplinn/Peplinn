@@ -1,0 +1,350 @@
+---
+import { formatDay } from '../../lib/art'
+import { drawingWhole, type ArtDay } from '../../lib/sanity'
+
+interface Props {
+  days: ArtDay[]
+}
+
+const { days } = Astro.props
+
+/** What the script needs to show any day, newest first. */
+const data = days.map((day) => ({
+  date: formatDay(day.date, 'long'),
+  medium: day.medium.join(', '),
+  note: day.note,
+  drawings: day.drawings.map((drawing) => ({
+    src: drawingWhole(drawing, 1600, true),
+    // The first frame, for readers who ask for no motion
+    still: drawing.isGif ? drawingWhole(drawing, 1600) : undefined,
+    thumb: drawingWhole(drawing, 240),
+    alt: drawing.alt,
+    ratio: Number(drawing.ratio.toFixed(4)),
+    width: drawing.width,
+    timelapse: drawing.timelapse
+  }))
+}))
+
+export type ViewerDay = (typeof data)[number]
+
+// `<` escaped, so a note can't close the script tag
+const json = JSON.stringify(data).replace(/</g, '\\u003c')
+---
+
+<script is:inline type='application/json' id='art-data' set:html={json} />
+
+<dialog id='art-viewer' class='not-prose' aria-labelledby='art-date'>
+  <div class='art-layout'>
+    <div class='art-bar'>
+      <button type='button' class='art-button' id='art-newer'>
+        <span aria-hidden='true'>&lsaquo;</span> Newer
+      </button>
+      <button type='button' class='art-button' id='art-older'>
+        Older <span aria-hidden='true'>&rsaquo;</span>
+      </button>
+      <button type='button' class='art-button art-close' id='art-close' autofocus>Close</button>
+    </div>
+
+    {/* One group, so the words stay right under the drawing whatever its shape */}
+    <div class='art-body'>
+      <div id='art-stage'></div>
+      <div id='art-strip' role='group' aria-label='Drawings from this day'></div>
+
+      <div class='art-label' aria-live='polite'>
+        <h2 id='art-date' class='font-display'></h2>
+        <p id='art-medium'></p>
+        <p id='art-note'></p>
+      </div>
+    </div>
+  </div>
+</dialog>
+
+<style>
+  /* The page behind would otherwise scroll away from the tile that was opened. */
+  :global(html:has(#art-viewer[open])) {
+    overflow: hidden;
+  }
+
+  #art-viewer {
+    --paper: #fff;
+    --frame: clamp(6px, 1.2vw, 12px);
+    width: 100%;
+    height: 100%;
+    max-width: none;
+    max-height: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    /* Plain, and the page's own colour: a tint would change how the paper looks. */
+    background: hsl(var(--background));
+    color: hsl(var(--foreground));
+  }
+  :global(.dark) #art-viewer {
+    --paper: hsl(40 8% 84%);
+  }
+
+  .art-layout {
+    display: grid;
+    /* Buttons, then the drawing a little above the middle of what is left */
+    grid-template-rows: auto minmax(0.9rem, 2fr) auto minmax(0, 3fr);
+    min-height: 100%;
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 0.9rem 1rem 1.2rem;
+  }
+
+  .art-body {
+    grid-row: 3;
+    display: grid;
+    gap: 0.9rem;
+  }
+
+  .art-bar {
+    display: flex;
+    gap: 0.5rem;
+  }
+  .art-close {
+    margin-left: auto;
+  }
+  .art-button {
+    min-height: 44px;
+    padding: 0 0.9rem;
+    border: 1px solid hsl(var(--border));
+    border-radius: 0.75rem;
+    font-size: 0.9rem;
+    transition: background-color 150ms ease;
+  }
+  .art-button:hover:not(:disabled) {
+    background-color: hsl(var(--muted));
+  }
+  .art-button:disabled {
+    opacity: 0.4;
+    cursor: default;
+  }
+  #art-viewer button:focus-visible {
+    outline: 2px solid hsl(var(--primary));
+    outline-offset: 2px;
+  }
+
+  #art-stage {
+    display: grid;
+    place-items: center;
+  }
+  #art-stage :global(.art-sheet) {
+    display: block;
+    padding: var(--frame);
+    border-radius: 10px;
+    background: var(--paper);
+    box-shadow: 0 0 0 1px hsl(var(--border));
+  }
+  #art-stage :global(.art-full) {
+    display: block;
+    /* Fits the room there is, and never enlarges a small original. */
+    width: min(
+      calc(100vw - 2rem - 2 * var(--frame)),
+      calc(1068px - 2 * var(--frame)),
+      var(--natural),
+      calc(60vh * var(--ratio))
+    );
+    height: auto;
+    max-width: none;
+    aspect-ratio: var(--ratio);
+    object-fit: contain;
+    border-radius: 6px;
+    background: center / contain no-repeat;
+  }
+
+  #art-strip {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.5rem;
+  }
+  #art-strip:empty,
+  .art-label p:empty {
+    display: none;
+  }
+  #art-strip :global(button) {
+    height: 64px;
+    padding: 3px;
+    border-radius: 6px;
+    background: var(--paper);
+    box-shadow: 0 0 0 1px hsl(var(--border));
+  }
+  #art-strip :global(button[aria-current='true']) {
+    box-shadow: 0 0 0 3px hsl(var(--primary));
+  }
+  #art-strip :global(img) {
+    width: auto;
+    height: 100%;
+    max-width: 120px;
+    object-fit: cover;
+    border-radius: 4px;
+  }
+
+  .art-label {
+    max-width: 60ch;
+    margin: 0 auto;
+    text-align: center;
+  }
+  .art-label h2 {
+    font-size: 1.1rem;
+  }
+  #art-medium {
+    color: hsl(var(--muted-foreground));
+    font-size: 0.9rem;
+  }
+  #art-note {
+    margin-top: 0.15rem;
+    white-space: pre-line;
+  }
+</style>
+
+<script>
+  import type { ViewerDay } from './ArtViewer.astro'
+
+  const get = <T extends HTMLElement>(id: string) => document.getElementById(id) as T
+
+  const viewer = get<HTMLDialogElement>('art-viewer')
+  const days: ViewerDay[] = JSON.parse(get('art-data').textContent ?? '[]')
+  const stage = get('art-stage')
+  const strip = get('art-strip')
+  const newer = get<HTMLButtonElement>('art-newer')
+  const older = get<HTMLButtonElement>('art-older')
+  const calm = window.matchMedia('(prefers-reduced-motion: reduce)')
+
+  let current = 0
+
+  function showDrawing(index: number) {
+    const day = days[current]
+    const drawing = day.drawings[index]
+    const alt = drawing.alt || `Drawing ${index + 1} of ${day.drawings.length}, ${day.date}`
+    const src = (calm.matches && drawing.still) || drawing.src
+
+    let full: HTMLImageElement | HTMLVideoElement
+    // The shape is a guess until the file arrives: a phone photo can be stored on its
+    // side, and a timelapse is often a different shape from the finished drawing.
+    const fit = (ratio: number) => {
+      full.style.setProperty('--ratio', String(ratio))
+      full.style.backgroundImage = 'none'
+    }
+    if (drawing.timelapse) {
+      full = document.createElement('video')
+      full.muted = full.loop = full.playsInline = full.controls = true
+      full.autoplay = !calm.matches
+      full.poster = src
+      full.src = drawing.timelapse
+      full.setAttribute('aria-label', alt)
+      const video = full
+      video.addEventListener('loadeddata', () => fit(video.videoWidth / video.videoHeight))
+    } else {
+      const image = new Image()
+      image.alt = alt
+      image.addEventListener('load', () => fit(image.naturalWidth / image.naturalHeight))
+      image.src = src
+      full = image
+    }
+    full.className = 'art-full'
+    full.style.setProperty('--ratio', String(drawing.ratio))
+    full.style.setProperty('--natural', `${drawing.width}px`)
+    // The small version, until the large one arrives
+    full.style.backgroundImage = `url("${drawing.thumb}")`
+
+    const sheet = document.createElement('div')
+    sheet.className = 'art-sheet'
+    sheet.append(full)
+    stage.replaceChildren(sheet)
+
+    strip.querySelectorAll('button').forEach((button, i) => {
+      button.setAttribute('aria-current', String(i === index))
+    })
+  }
+
+  function showDay(index: number) {
+    current = index
+    const day = days[index]
+
+    strip.replaceChildren(
+      ...(day.drawings.length > 1 ? day.drawings : []).map((drawing, i) => {
+        const button = document.createElement('button')
+        button.type = 'button'
+        button.setAttribute('aria-label', drawing.alt || `Drawing ${i + 1}`)
+        const image = new Image()
+        image.alt = ''
+        image.src = drawing.thumb
+        button.append(image)
+        button.addEventListener('click', () => showDrawing(i))
+        return button
+      })
+    )
+    showDrawing(0)
+
+    get('art-date').textContent = day.date
+    get('art-medium').textContent = day.medium
+    get('art-note').textContent = day.note
+    newer.disabled = index === 0
+    older.disabled = index === days.length - 1
+    viewer.scrollTop = 0
+  }
+
+  /** The picture grows out of the tile it was opened from. */
+  function growFrom(tile: DOMRect) {
+    const sheet = stage.firstElementChild
+    if (calm.matches || !sheet) return
+    const to = sheet.getBoundingClientRect()
+    const x = tile.x + tile.width / 2 - (to.x + to.width / 2)
+    const y = tile.y + tile.height / 2 - (to.y + to.height / 2)
+    sheet.animate(
+      [
+        { transform: `translate(${x}px, ${y}px) scale(${tile.height / to.height})` },
+        { transform: 'none' }
+      ],
+      { duration: 260, easing: 'cubic-bezier(0.2, 0.7, 0.2, 1)' }
+    )
+  }
+
+  const step = (by: number) => {
+    if (days[current + by]) showDay(current + by)
+  }
+
+  document.querySelectorAll<HTMLAnchorElement>('[data-art-day]').forEach((tile) => {
+    tile.addEventListener('click', (event) => {
+      // Leave "open in a new tab" alone
+      if (event.ctrlKey || event.metaKey || event.shiftKey) return
+      event.preventDefault()
+      const from = tile.getBoundingClientRect()
+      showDay(Number(tile.dataset.artDay))
+      viewer.showModal()
+      growFrom(from)
+      // So the Back button closes the drawing, and doesn't leave the page
+      history.pushState({ art: true }, '')
+    })
+  })
+
+  newer.addEventListener('click', () => step(-1))
+  older.addEventListener('click', () => step(1))
+  get('art-close').addEventListener('click', () => viewer.close())
+  viewer.addEventListener('click', (event) => {
+    const inside = (event.target as Element).closest('.art-sheet, .art-label, button')
+    if (!inside) viewer.close()
+  })
+  viewer.addEventListener('keydown', (event) => {
+    // A focused timelapse uses the arrows to move through the clip
+    if (event.target instanceof HTMLVideoElement) return
+    if (event.key === 'ArrowLeft') step(-1)
+    if (event.key === 'ArrowRight') step(1)
+  })
+
+  window.addEventListener('popstate', () => viewer.open && viewer.close())
+  viewer.addEventListener('close', () => {
+    stage.replaceChildren()
+    if (history.state?.art) history.back()
+    // Back to the day last looked at, which may not be the one that was opened
+    const tile = document.querySelector<HTMLElement>(`[data-art-day="${current}"]`)
+    tile?.focus({ preventScroll: true })
+    tile?.scrollIntoView({ block: 'nearest' })
+  })
+
+  // A reload while a drawing was open leaves its history entry behind
+  if (history.state?.art) history.replaceState(null, '')
+</script>

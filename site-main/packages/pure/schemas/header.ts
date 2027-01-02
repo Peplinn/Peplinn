@@ -9,7 +9,7 @@ export const HeaderMenuSchema = () =>
       })
     )
     .default([
-      { title: 'Projects', link: '/projects' },
+      { title: 'Creations', link: '/creations' },
       { title: 'Writing', link: '/writing' },
       // { title: 'Visualizations', link: '/visualizations' },
       { title: 'About', link: '/about' }
